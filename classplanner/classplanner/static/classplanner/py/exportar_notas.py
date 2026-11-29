@@ -175,7 +175,6 @@ def _exportar_notas_pdf(
     notas_exportadas = list(
         PromedioAsignatura.objects.filter(
             estudiante_id=estudiante_exportado.rut,
-            curso_id=curso,
             asignatura_id__in=asignaturas_ids,
             nota__isnull=False,
         ).select_related(

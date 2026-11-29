@@ -20,7 +20,6 @@
             {% endfor %}
         </div>
         {% endif %} {% endcomment %}
-
         <div class="mb-8 w-full gap-2 md:gap-0 flex flex-col-reverse md:flex-row item">
             {% if horarios %}
             <form method="GET" id="form-curso" class="flex items-center gap-2 w-full">
@@ -99,11 +98,26 @@
         {% if horarios %}
             <div class="space-y-3 text-sm dark:text-white">
                 {% if horario_sel %}
-                <div class="flex items-start md:flex-row flex-col-reverse gap-2 mb-2">
-                    <p class="text-base font-semibold text-slate-600 dark:text-white">Distribución de Horas de Aula por Bloques</p>
-                    <p class="text-green-600 dark:text-green-500 text-xs font-semibold bg-green-600/20 px-2 py-1 text-center w-32 rounded">
-                        Planificación {{ horario_sel.anio_planificacion }}
-                    </p>
+                <div class="flex md:justify-between md:flex-row flex-col-reverse gap-2 mb-2 w-full">
+                    <div class="flex md:flex-row items-center flex-col-reverse gap-2">
+                        <p class="text-base font-semibold text-slate-600 dark:text-white">Distribución de Horas de Aula por Bloques</p>
+                        <p class="text-green-600 dark:text-green-500 text-xs font-semibold bg-green-600/20 px-2 py-1 text-center w-32 rounded">
+                            Planificación {{ horario_sel.anio_planificacion }}
+                        </p>
+                    </div>
+                    <div class="flex md:flex-row items-center flex-col-reverse gap-2">
+                        <button type="button" id="abrir-periodo-lectura" class="flex w-fit items-center justify-center gap-1 rounded px-3 py-1 text-center text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-[#262d48] dark:hover:bg-[#1d2236] hover:transition transition hover:duration-300 duration-300 text-slate-700 dark:text-white">
+                            Consultar periodo de planificación
+                        </button>
+                        <p title="{% if periodo_estado == 'vigente' %}Planificación {{ horario_sel.anio_planificacion }} habilitada: ver periodo{% else %}Planificación {{ horario_sel.anio_planificacion }} fuera de periodo: ver detalle{% endif %}" class="flex w-fit items-center justify-center gap-1 rounded px-3 py-1 text-center text-xs font-semibold transition">
+                            {% if periodo_estado == 'vigente' %}
+                            <span class="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"><i class="bi bi-check-circle-fill"></i> Periodo vigente</span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-2 rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"><i class="bi bi-lock-fill"></i> Periodo cerrado</span>
+                            {% endif %}
+                        </p>
+                        
+                    </div>
                 </div>
                 {% endif %}
 
@@ -200,6 +214,8 @@
         {% endif %}
     </div>
 </div>
+
+{% include 'classplanner/periodoplanificacion/periodo_lectura.html' %}
 
 <script>
     window.exportar = function () {

@@ -19,6 +19,11 @@ from .views import custom_logout
 urlpatterns = [
     path('home/', views.Home, name='home'),
 
+    # ANIO DE PLANIFICACION
+    path('sistema/periodoplanificacion/', views.PeriodoPlanificacion, name='periodoplanificacion'),
+    path('sistema/bloqueshorarios/', views.BloquesHorarios, name='bloqueshorarios'),
+    path('sistema/planificacion/', views.Planificacion, name='planificacion'),
+
     # ROLES
     path('sistema/createrol/', CreateRol.as_view(), name='createrol'),
     path('sistema/listrol/', ListRol.as_view(), name='listrol'),
