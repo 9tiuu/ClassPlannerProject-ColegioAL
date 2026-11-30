@@ -107,8 +107,6 @@ def _build_grade_table_data(notas, asignaturas, promedio_general, asistencia):
 
     return table_data, cantidad_notas
 
-
-
 def _exportar_notas_pdf(
     notas: QuerySet,
     estudiante: QuerySet,
