@@ -67,6 +67,7 @@ urlpatterns = [
     path('cursodelete/<int:pk>/', DeleteCurso.as_view(), name='cursodelete'),
 
     # ESTUDIANTES
+    path('estudiantesascender/', views.AscenderEstudiantes, name='estudiantesascender'),
     path('estudiantes/', ListEstudiantes.as_view(), name='estudiantes'),
     path('estudiantecreate/', CreateEstudiante.as_view(), name='estudiantecreate'),
     path('estudianteupdate/<str:rut>/<int:curso_id>/', UpdateEstudiante.as_view(), name='estudianteupdate'),
@@ -111,6 +112,7 @@ urlpatterns = [
     path('horarioshistorico/preview/<str:filename>/', views.PrevisualizarHorario, name='horariopdfpreview'),
     path('horarioshistorico/download-selected/', views.DescargarHorariosHistoricos, name='horarioshistoricoszip'),
     path('horarioshistorico/download/<str:filename>/', views.DescargarHorario, name='horariopdfdownload'),
+    path('horarioshistorico/ver/<str:curso>/<int:anio>/', views.VerDetallesHorario, name='horariodetalle'),
 
     # AUTENTICACION
     path('logout/', custom_logout, name='logout'),

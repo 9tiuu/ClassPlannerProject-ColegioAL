@@ -1,0 +1,63 @@
+        <div id="asigtable" class="relative max-h-[60vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-800 rounded-lg">
+            <table id="data-table" class="min-w-full text-sm text-left rtl:text-right text-body">
+                <thead class="text-sm text-left text-slate-700 dark:text-white bg-slate-200 dark:bg-[#10141f] text-body bg-neutral-secondary-soft border-b rounded-base border-default dark:border-slate-800">
+                    <tr>
+                        <th scope="col" class="w-px whitespace-nowrap pr-2 pl-6 py-3 center">
+                            <span class="sr-only">Seleccionar todas las cargas horarias</span>
+                            <input class="mx-auto block h-5 w-5 cursor-pointer rounded border border-slate-400 bg-white accent-[#234FA8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234FA8] [color-scheme:light] dark:border-slate-500 dark:bg-[#10141f] dark:accent-blue-400 dark:focus-visible:ring-blue-400 dark:[color-scheme:dark]"
+                                title="Seleccionar todas las cargas horarias" type="checkbox" name="export_checkbox" id="exportar_todo" value="exportar_todo" onchange="seleccionarCargas(this)">
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                            Docente/Profesor
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                            Planificación
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                            Horas de Contrato
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                            Horas de Aula
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                            Carrera Docente (CD)
+                        </th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                            Atención de Apoderados (AA)
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody class="dark:text-[#a8b2d2] text-slate-500">
+                    {% for c in cargahoraria %}
+                    <tr class="border-b border-default odd:bg-white even:bg-white even:dark:bg-[#171c2b] dark:odd:bg-[#171c2b] dark:border-b-slate-800 hover:bg-slate-50 dark:hover:bg-[#1d2236]">
+                        <td class="w-px whitespace-nowrap pr-2 pl-6 py-4 text-center">
+                            <span class="sr-only">Seleccionar carga horaria</span>
+                            <input class="h-5 w-5 cursor-pointer rounded border border-slate-400 bg-white accent-[#234FA8] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234FA8] [color-scheme:light] dark:border-slate-500 dark:bg-[#171c2b] dark:accent-blue-400 dark:focus-visible:ring-blue-400 dark:[color-scheme:dark]"
+                                title="Seleccionar" type="checkbox" name="export_checkbox" id="{{ c.usuario_id }}" value="{{ c.pk }}">
+                        </td>
+                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal capitalize">
+                            {{ c.usuario_id }}
+                        </td>
+                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal capitalize">
+                            <p class="text-orange-600 dark:text-orange-500 text-xs font-semibold bg-orange-600/20 px-4 py-1 text-center w-16 rounded">
+                                {{ c.anio_planificacion }}
+                            </p>
+                        </td>
+                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal capitalize">
+                            {{ c.hrs_contrato }}
+                        </td>
+                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                            {% if c.hrs_aula <= 0 %} <b class="text-amber-600">Por definir</b> {% else %} {{ c.hrs_aula }} {% endif %}
+                        </td>
+                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                            {% if c.hrs_cd <= 0 %} <b class="text-amber-600">Por definir</b> {% else %} {{ c.hrs_cd }} {% endif %}
+                        </td>
+                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                            {% if c.hrs_aa <= 0 %} <b class="text-amber-600">Por definir</b> {% else %} {{ c.hrs_aa }} {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>

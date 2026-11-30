@@ -43,6 +43,9 @@
                 <a href="{% url 'estudiantecreate' %}" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-8 py-3">
                     <p class="w-full text-white font-semibold text-sm">+ Nuevo estudiante</p>
                 </a>
+                <a onclick="window.ascender()" class="cursos-pointer flex items-center gap-2 bg-sky-600 text-white hover:bg-sky-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                    <p class="cursos-pointer w-full text-white font-semibold text-sm">Ascender estudiantes</p>
+                </a>
                 {% endif %}
             </div>
         </div>
@@ -120,6 +123,24 @@
     </div>
 </div>
 <script>
+    window.ascender = function () {
+        const isDarkMode = document.documentElement.classList.contains('dark');
+        Swal.fire({
+            title: "¿Desea ascender estudiantes?",
+            text: "Al confirmar esta acción, se moverán los estudiantes al curso siguiente de manera automática. Esta acción no se puede deshacer.",
+            icon: "question",
+            background: isDarkMode ? "#141826" : "#ffffff",
+            color: isDarkMode ? "#f8fafc" : "#0f172a",
+            showCancelButton: true,
+            confirmButtonText: "Confirmar",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#234FA8",
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            else window.location.href = '{% url "estudiantesascender" %}'
+        });
+    };
+
     (() => {
         const filtroCurso = document.getElementById('filtro-curso');
         const filas = [...document.querySelectorAll('#data-table tbody tr')];

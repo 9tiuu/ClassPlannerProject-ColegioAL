@@ -11,7 +11,7 @@
         <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Históricos</a>
     </p>
     <h2 class="mb-2 text-2xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Horarios Históricos</h2>
-    <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Listado de todos los horarios exportados. Puede filtrar por rango de años: por ejemplo, desde 2026 hasta 2030, usando los recuadros en "Filtrar por:"</p>
+    <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Listado del último horario exportado por cada nivel. Puede filtrar por rango de años: por ejemplo, desde 2026 hasta 2030, usando los recuadros en "Filtrar por:"</p>
 </div>
 
 <div class="p-4 border-slate-300 dark:border-slate-700 min-h-[70vh] border-default border mt-10 rounded-lg">
@@ -92,10 +92,11 @@
             <form method="POST" class="flex flex-wrap items-end gap-2">
                 {% csrf_token %}
             <div class="flex flex-wrap items-center gap-2">
-                <button title="Descargar seleccionados" type="submit" formaction="{% url 'horarioshistoricoszip' %}" class="flex items-center justify-between gap-3 rounded-xl bg-sky-500 hover:bg-sky-600 px-6 py-3 text-center font-semibold text-white shadow-sm transition duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#141826]">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-file-earmark-arrow-down-fill" viewBox="0 0 16 16">
-                        <path d="M9.293 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.707A1 1 0 0 0 13.707 4L10 .293A1 1 0 0 0 9.293 0M9.5 3.5v-2l3 3h-2a1 1 0 0 1-1-1m-1 4v3.793l1.146-1.147a.5.5 0 0 1 .708.708l-2 2a.5.5 0 0 1-.708 0l-2-2a.5.5 0 0 1 .708-.708L7.5 11.293V7.5a.5.5 0 0 1 1 0"/>
-                    </svg>
+                <button title="Descargar seleccionados" type="submit" formaction="{% url 'horarioshistoricoszip' %}" class="flex items-center justify-between gap-3 rounded-xl bg-blue-600 hover:bg-blue-800 px-6 py-3 text-center font-semibold text-white shadow-sm transition duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#141826]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-file-earmark-zip-fill" viewBox="0 0 16 16">
+                        <path d="M5.5 9.438V8.5h1v.938a1 1 0 0 0 .03.243l.4 1.598-.93.62-.93-.62.4-1.598a1 1 0 0 0 .03-.243"/>
+                        <path d="M9.293 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.707A1 1 0 0 0 13.707 4L10 .293A1 1 0 0 0 9.293 0M9.5 3.5v-2l3 3h-2a1 1 0 0 1-1-1m-4-.5V2h-1V1H6v1h1v1H6v1h1v1H6v1h1v1H5.5V6h-1V5h1V4h-1V3zm0 4.5h1a1 1 0 0 1 1 1v.938l.4 1.599a1 1 0 0 1-.416 1.074l-.93.62a1 1 0 0 1-1.109 0l-.93-.62a1 1 0 0 1-.415-1.074l.4-1.599V8.5a1 1 0 0 1 1-1"/>
+                    </svg> Descargar seleccionados
                 </button>
             </div>
         </div>
@@ -152,6 +153,14 @@
                                         <path d="M9.293 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.707A1 1 0 0 0 13.707 4L10 .293A1 1 0 0 0 9.293 0M9.5 3.5v-2l3 3h-2a1 1 0 0 1-1-1m-1 4v3.793l1.146-1.147a.5.5 0 0 1 .708.708l-2 2a.5.5 0 0 1-.708 0l-2-2a.5.5 0 0 1 .708-.708L7.5 11.293V7.5a.5.5 0 0 1 1 0"/>
                                     </svg>
                                 </a>
+                                {% if v.0 != 'Exportación Completa' %}
+                                <a title="Ver detalles" href="{% url 'horariodetalle' curso=v.0 anio=v.1 %}" class="bg-amber-500 hover:bg-yellow-700 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-card-text" viewBox="0 0 16 16">
+                                        <path d="M14.5 3a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5zm-13-1A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h13a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 2z"/>
+                                        <path d="M3 5.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5M3 8a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9A.5.5 0 0 1 3 8m0 2.5a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5"/>
+                                    </svg>
+                                </a>     
+                                {% endif %}                           
                             </div>
                         </td>
                     </tr>

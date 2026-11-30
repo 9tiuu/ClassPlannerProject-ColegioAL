@@ -1,0 +1,153 @@
+{% extends "classplanner/base.html" %}
+{% block title %}<title>Estudiantes | Notas | ClassPlanner</title>{% endblock %}
+{% block content %}
+
+<div class="p-4 min-h-[10vh] mt-4 rounded-lg">
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400">
+        <a class="hover:underline" href="{% url 'home' %}">Colegio</a> /
+        <a class="hover:underline" href="{% url 'horarios' %}">Horarios</a> /
+        <a class="hover:underline" href="{% url 'horarioshistorico' %}">Históricos</a> /
+        <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">{{ horario.plan_de_estudio_id.curso_id }} ({{ horario.anio_planificacion }})</a>
+    </p>
+    <h2 class="mb-2 text-2xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Horario histórico</h2>
+    <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Horario perteneciente al curso {{ horario.plan_de_estudio_id.curso_id }}, del año {{ horario.anio_planificacion }}</p>
+</div>
+
+
+<div class="mt-10 min-h-[71vh] bg-white dark:bg-[#141826] rounded-lg border border-slate-300 p-4 dark:border-slate-700">
+    <div class="user-list-content">
+
+        <div class="mb-8 flex w-full flex-col justify-between gap-4 md:flex-row md:items-center">
+
+            <form id="filtro-vistas-form" method="get" class="relative w-full shrink-0 md:w-72">
+                <input type="hidden" name="vista" id="filtro-vista-valor" value="horario">
+                <div id="filtro-h-c" class="relative w-full">
+                    <button type="button" id="filtro-boton" aria-haspopup="listbox" aria-controls="filtro-lista" aria-expanded="false" class="flex h-12 w-full items-center justify-between gap-2 rounded-lg border-2 border-slate-300 bg-white p-3 text-sm text-slate-700 transition focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-[#a8b2d2]">
+                        <span id="filtro-texto" class="truncate">Horario</span>
+                        <i id="filtro-icono" class="bi bi-chevron-down text-xs transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="filtro-panel" class="absolute z-40 mt-1 hidden w-full overflow-hidden rounded-lg border-2 border-slate-300 bg-white shadow-lg dark:border-slate-700 dark:bg-[#141826]">
+                        <div class="relative border-b border-slate-300 p-2 dark:border-slate-700">
+                            <input type="text" id="filtro-buscar" autocomplete="off" maxlength="40" aria-label="Buscar vista" placeholder="Buscar vista" class="h-10 w-full rounded-lg border-2 border-slate-300 bg-white p-3 pr-9 text-sm transition focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-white dark:placeholder:text-[#a8b2d2]">
+                            <i class="bi bi-search pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-slate-300"></i>
+                        </div>
+
+                        <ul id="filtro-lista" role="listbox" class="max-h-60 overflow-auto py-1 text-sm">
+                            <li role="option" tabindex="0" data-valor="horario" aria-selected="true" class="cursor-pointer px-3 py-2.5 text-slate-700 transition hover:bg-blue-600 hover:text-white aria-selected:bg-blue-50 aria-selected:font-semibold dark:text-[#a8b2d2] dark:aria-selected:bg-[#1d2236] dark:hover:bg-blue-600 dark:hover:text-white">
+                                Horario
+                            </li>
+                            <li role="option" tabindex="0" data-valor="cargas" aria-selected="false" class="cursor-pointer px-3 py-2.5 text-slate-700 transition hover:bg-blue-600 hover:text-white aria-selected:bg-blue-50 aria-selected:font-semibold dark:text-[#a8b2d2] dark:aria-selected:bg-[#1d2236] dark:hover:bg-blue-600 dark:hover:text-white">
+                                Cargas horarias
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- RESUMEN -->
+        <div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-lg border border-blue-300 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950/30">
+                <p class="text-sm font-semibold text-[#234FA8] dark:text-blue-400">Profesor jefe</p>
+                <p class="mt-1 text-2xl font-bold text-[#234FA8] dark:text-blue-400">
+                    {{ curso.usuario_id }}
+                </p>
+                <p class="mt-1 text-xs text-slate-400">
+                    {{ curso.usuario_id.rut }}
+                </p>
+            </div>
+
+            <div class="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-[#141826]">
+                <p class="text-sm text-slate-500 dark:text-[#a8b2d2]">Entre xx asignaturas</p> <!--asignaturas totales-->
+                    <p class="mt-1 text-2xl font-bold text-slate-800 dark:text-white">xx</p> <!--profesores jefes totales-->
+                    <p class="mt-1 text-xs text-slate-400">Profesores totales</p>
+            </div>
+        </div>
+        
+        <section id="vista-horario">
+            {% include "classplanner/horarios/horariohistoricodetalle-horario.html" %}
+        </section>
+        <section id="vista-cargas" hidden>
+            {% include "classplanner/horarios/horariohistoricodetalle-carga.html" %}
+        </section>
+    </div>
+</div>
+<script>
+    (() => {
+        const formulario = document.getElementById('filtro-vistas-form');
+        const boton = document.getElementById('filtro-boton');
+        const panel = document.getElementById('filtro-panel');
+        const texto = document.getElementById('filtro-texto');
+        const icono = document.getElementById('filtro-icono');
+        const buscar = document.getElementById('filtro-buscar');
+        const valor = document.getElementById('filtro-vista-valor');
+        const opciones = [...document.querySelectorAll('#filtro-lista [data-valor]')];
+        const vistas = {
+            horario: document.getElementById('vista-horario'),
+            cargas: document.getElementById('vista-cargas'),
+        };
+
+        if (!formulario || !boton || !panel || !valor) return;
+        formulario.addEventListener('submit', event => event.preventDefault());
+
+        const cerrarPanel = () => {
+            panel.classList.add('hidden');
+            boton.setAttribute('aria-expanded', 'false');
+            icono.classList.remove('rotate-180');
+        };
+
+        boton.addEventListener('click', () => {
+            const abierto = boton.getAttribute('aria-expanded') === 'true';
+            panel.classList.toggle('hidden', abierto);
+            boton.setAttribute('aria-expanded', String(!abierto));
+            icono.classList.toggle('rotate-180', !abierto);
+            if (!abierto) buscar.focus();
+        });
+
+        opciones.forEach(opcion => {
+            const seleccionarOpcion = () => {
+                const seleccion = opcion.dataset.valor;
+                if (!vistas[seleccion]) return;
+
+                valor.value = seleccion;
+                texto.textContent = opcion.textContent.trim();
+                opciones.forEach(item => {
+                    item.setAttribute(
+                        'aria-selected',
+                        String(item === opcion),
+                    );
+                });
+                Object.entries(vistas).forEach(([nombre, vista]) => {
+                    vista.hidden = nombre !== seleccion;
+                });
+                buscar.value = '';
+                opciones.forEach(item => { item.hidden = false; });
+                cerrarPanel();
+            };
+
+            opcion.addEventListener('click', seleccionarOpcion);
+            opcion.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    seleccionarOpcion();
+                }
+            });
+        });
+
+        buscar.addEventListener('input', () => {
+            const consulta = buscar.value.trim().toLocaleLowerCase();
+            opciones.forEach(opcion => {
+                opcion.hidden = !opcion.textContent
+                    .trim()
+                    .toLocaleLowerCase()
+                    .includes(consulta);
+            });
+        });
+
+        document.addEventListener('click', event => {
+            if (!formulario.contains(event.target)) cerrarPanel();
+        });
+    })();
+</script>
+{% endblock %}

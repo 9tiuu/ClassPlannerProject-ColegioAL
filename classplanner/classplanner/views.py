@@ -66,7 +66,7 @@ def fecha_actual():
 
 def validar_rut(rut):
     rut = rut.replace(".", "").upper()
-    match = re.match(r"^(\d{1,8})[-]([0-9Kk])$", rut)
+    match = re.match(r"^(\d{7,8})[-]([0-9Kk])$", rut)
 
     if not match:
         raise ValidationError("El RUT tiene un formato incorrecto")
@@ -1241,6 +1241,51 @@ class DeleteAula(DeleteView):
         return super().form_valid(form)
 
 # ----------------------------------- # ESTUDIANTES
+
+@login_required
+@roles_required('root', 'Administrador', 'Director')
+@periodo_planificacion_required()
+def AscenderEstudiantes(request):
+    queryset = Curso.objects.all()
+    estudiantes = Estudiante.objects.all()
+    orden_nivel = Case(
+        *[
+            When(nivel=nivel, then=posicion)
+            for posicion, nivel in enumerate(Curso.Nivel.values)
+        ],
+        output_field=IntegerField(),
+    )
+    cursos_por_nivel = {}
+    for curso_id, nivel, letra in queryset.order_by(
+        orden_nivel, 'letra', 'pk'
+    ).values_list('id', 'nivel', 'letra'):
+        cursos_por_nivel.setdefault(nivel, []).append((curso_id, letra))
+
+    niveles = list(cursos_por_nivel)
+    nivel_siguiente = {
+        niveles[i]: niveles[i + 1]
+        for i in range(len(niveles) - 1)
+    }
+    with transaction.atomic():
+        for estudiante in estudiantes.select_related('curso_id'):
+            next_nivel = nivel_siguiente.get(estudiante.curso_id.nivel)
+            if next_nivel:
+                cursos_destino = cursos_por_nivel[next_nivel]
+                next_curso_id = next(
+                    (
+                        curso_id
+                        for curso_id, letra in cursos_destino
+                        if letra == estudiante.curso_id.letra
+                    ),
+                    cursos_destino[0][0],
+                )
+                Estudiante.objects.filter(
+                    rut=estudiante.rut,
+                    curso_id_id=estudiante.curso_id_id,
+                ).update(curso_id_id=next_curso_id, promedio=0)
+
+    messages.success(request, '¡Cursos de estudiantes cambiados con éxito!')
+    return redirect('estudiantes')
 
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root', 'Administrador', 'Director', 'Docente'), name='dispatch')
@@ -2564,6 +2609,73 @@ def DescargarHorario(request, filename):
         as_attachment=True,
         filename=nombre.name,
     )
+
+@login_required
+@roles_required('root', 'Administrador', 'Director')
+@periodo_planificacion_required()
+def VerDetallesHorario(request, curso, anio):
+    curso = get_object_or_404(
+        Curso, nivel=curso[:3], letra=curso[5],
+    )
+    bloques_por_jornada = obtener_bloques_por_jornada()
+    jornadas = []
+
+    horario = get_object_or_404(
+        Horario,
+        plan_de_estudio_id__curso_id=curso.pk,
+        anio_planificacion=anio,
+    )
+
+    # Reconstruir horario
+    clases = (
+        BloqueDeClase.objects
+        .filter(curso_id=curso.pk, horario_id=horario)
+        .select_related('bloque_id', 'asignatura_id__nombres_asignatura_id', 'usuario_id', 'aula_id')
+    )
+    cargas = (
+        CargaHoraria.objects
+        .filter(
+            anio_planificacion=anio,
+            usuario_id__in=clases.values('usuario_id'),
+        )
+        .select_related('usuario_id')
+        .order_by('usuario_id__last_name', 'usuario_id__name')
+    )
+
+    ocupadas = {
+        (c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino): c
+        for c in clases
+    }
+
+    for codigo, nombre in (('JM', 'Jornada de mañana'), ('JT', 'Jornada de tarde')):
+        filas, tiene_clases = [], False
+
+        # numero = forloop.counter de la creación (cuenta también los recreos)
+        for numero, b in enumerate(bloques_por_jornada[codigo], start=1):
+            celdas = [
+                ocupadas.get((DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']))
+                for n in sorted(DIAS_CODIGO)
+            ]
+            
+            if any(celdas):
+                tiene_clases = True
+            filas.append({**b, 'numero': numero, 'celdas': celdas})
+
+        if tiene_clases: # solo se muestran las jornadas con clases
+            jornadas.append({'codigo': codigo, 'nombre': nombre, 'filas': filas})
+
+    dias = [(1, 'Lunes'), (2, 'Martes'), (3, 'Miércoles'), (4, 'Jueves'), (5, 'Viernes')]
+
+    #
+
+    return render(request, 'classplanner/horarios/horariohistoricodetalle.html', {
+        'cargahoraria': cargas,
+        'curso': curso,
+        'bloques': clases,
+        'jornadas': jornadas,
+        'dias': dias,
+        'horario': horario,
+    })
 
 @login_required
 def ListHorarios(request):

@@ -44,7 +44,14 @@
 
         {% if plandeestudio %}
         <div class="relative max-h-[60vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-800 rounded-lg">
-            <table id="data-table" class="w-full text-sm text-left rtl:text-right text-body">
+            <table id="data-table" class="w-full min-w-[48rem] table-fixed text-sm text-left rtl:text-right text-body">
+                <colgroup>
+                    <col class="w-[5%]">
+                    <col class="w-[15%]">
+                    <col class="w-[17%]">
+                    <col class="w-[53%]">
+                    <col class="w-[10%]">
+                </colgroup>
                 <thead class="text-sm text-left text-slate-700 dark:text-white bg-slate-200 dark:bg-[#10141f] text-body bg-neutral-secondary-soft border-b rounded-base border-default dark:border-slate-800">
                     <tr>
                         <th scope="col" class="w-px whitespace-nowrap pr-2 pl-6 py-3 center">
@@ -53,9 +60,9 @@
                                 title="Seleccionar todos los planes" type="checkbox" name="plan_checkbox" id="exportar_todo" value="exportar_todo" onchange="seleccionarPlanes(this)">
                         </th>
                         <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">Curso</th>
-                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">Horas semanales</th>
-                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">Número de asignaturas</th>
-                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">Acciones</th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">Horas semanales</th>
+                        <th scope="col" class="px-6 py-3 font-bold">Número de asignaturas</th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">Acciones</th>
                     </tr>
                 </thead>
                 <tbody class="dark:text-[#a8b2d2] text-slate-500">
@@ -69,28 +76,28 @@
                         <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal capitalize">
                             <span class="sr-only">Curso: </span><span>{{ c.0 }}</span>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                        <td class="px-6 py-4 whitespace-nowrap">
                             <span class="sr-only">Horas semanales: </span><span>{{ c.2|floatformat:0 }}</span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
-                            <details class="plan-details open:max-w-[28rem]">
+                            <details class="plan-details w-full min-w-0">
                                 <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg p-1 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:hover:bg-[#252b3d]">
                                     <span><span class="sr-only">Número de asignaturas: </span>{{ c.1|length }}</span>
                                     <svg class="h-5 w-5 shrink-0 transition-transform duration-200" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
                                     </svg>
                                 </summary>
-                                <div class="mt-3 max-w-[28rem] rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#171c2b]">
+                                <div class="mt-3 w-full max-w-[40rem] rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#171c2b]">
                                     {% for asignatura in c.1 %}
                                     <div class="flex items-center justify-between gap-2 border-b border-slate-200 py-3 last:border-b-0 dark:border-slate-700">
-                                        <span>{{ asignatura.0 }}</span>
-                                        <span class="font-medium text-slate-700 dark:text-white">{{ asignatura.1|floatformat:0 }} hrs.</span>
+                                        <span class="text-wrap whitespace-nowrap flex-1 break-words">{{ asignatura.0 }}</span>
+                                        <span class="shrink-0 whitespace-nowrap font-medium text-slate-700 dark:text-white">{{ asignatura.1|floatformat:0 }} hrs.</span>
                                     </div>
                                     {% endfor %}
                                 </div>
                             </details>
                         </td>
-                        <td class="flex gap-2 px-5 py-3 border-default dark:border-b-slate-800">
+                        <td class="px-5 py-3 border-default dark:border-b-slate-800">
                             <a href="{% url 'plandeestudioupdate' c.3 %}" title="Editar plan de estudio" class="bg-sky-600 hover:bg-sky-700 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-edit">
                                     <path stroke="none" d="M0 0h24v24H0z" fill="none" />
