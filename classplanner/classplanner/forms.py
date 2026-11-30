@@ -1,6 +1,6 @@
 from django import forms
 from phonenumber_field.formfields import PhoneNumberField
-from .models import Curso, PlanDeEstudio, Usuario, Rol, NombresAsignatura, AreasPlanesDiferenciales, Asignatura, Estudiante, Aula, PromedioAsignatura
+from .models import Curso, PlanDeEstudio, Usuario, Rol, NombresAsignatura, AreasPlanesDiferenciales, Asignatura, Estudiante, Aula, PromedioAsignatura, AnioPlanificacion, Bloque
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 # from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
@@ -9,6 +9,83 @@ from django.db import transaction
 from decimal import Decimal
 from django.utils.timezone import now
 import re
+from datetime import time
+
+class AnioPlanificacionForm(forms.ModelForm):
+    anio = forms.IntegerField(
+        min_value=2000,
+        max_value=2100,
+        error_messages={
+            'required': 'Ingrese el año a planificar.',
+            'invalid': 'Ingrese un año válido.',
+            'min_value': 'Ingrese un año válido de 4 dígitos.',
+            'max_value': 'Ingrese un año válido de 4 dígitos.',
+        },
+    )
+
+    class Meta:
+        model = AnioPlanificacion
+        fields = ['anio', 'fecha_inicio', 'fecha_termino']
+
+class BloqueForm(forms.Form):
+    JORNADAS = ((time(7, 45), time(13, 30)), (time(14, 0), time(19, 0)))
+
+    hora_inicio = forms.TimeField(
+        input_formats=['%H:%M'],
+        error_messages={
+            'required': 'Ingrese la hora de inicio.',
+            'invalid': 'Ingrese una hora válida (HH:MM).',
+        },
+    )
+    hora_termino = forms.TimeField(
+        input_formats=['%H:%M'],
+        error_messages={
+            'required': 'Ingrese la hora de término.',
+            'invalid': 'Ingrese una hora válida (HH:MM).',
+        },
+    )
+
+    def __init__(self, *args, anterior=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.anterior = anterior
+
+    def clean(self):
+        datos = super().clean()
+        inicio = datos.get('hora_inicio')
+        termino = datos.get('hora_termino')
+        if not (inicio and termino):
+            return datos
+
+        if not any(desde <= inicio < hasta for desde, hasta in self.JORNADAS):
+            self.add_error(
+                'hora_inicio',
+                'La hora de inicio debe estar entre 07:45 y 13:30 (mañana) o entre 14:00 y 19:00 (tarde).',
+            )
+        if termino <= inicio:
+            self.add_error('hora_termino', 'La hora de término debe ser posterior a la de inicio.')
+            return datos
+
+        otros = Bloque.objects.all()
+        if self.anterior:
+            otros = otros.exclude(hora_inicio=self.anterior[0], hora_termino=self.anterior[1])
+        if otros.filter(hora_inicio__lt=termino, hora_termino__gt=inicio).exists():
+            raise forms.ValidationError('El bloque se superpone con otro ya registrado.')
+        return datos
+
+    def save(self):
+        inicio = self.cleaned_data['hora_inicio']
+        termino = self.cleaned_data['hora_termino']
+        with transaction.atomic():
+            if self.anterior:
+                Bloque.objects.filter(
+                    hora_inicio=self.anterior[0],
+                    hora_termino=self.anterior[1],
+                ).update(hora_inicio=inicio, hora_termino=termino)
+            else:
+                Bloque.objects.bulk_create([
+                    Bloque(dia=dia, hora_inicio=inicio, hora_termino=termino)
+                    for dia in Bloque.DiaSemana.values
+                ])
 
 class UniqueDirectorRoleFormMixin:
     def clean_rol(self):
@@ -278,15 +355,13 @@ class NotaField(forms.Field):
 
 
 class PlanillaNotasForm(forms.Form):
-    def __init__(self, *args, estudiantes, curso, asignaturas, **kwargs):
+    def __init__(self, *args, estudiantes, asignaturas, **kwargs):
         super().__init__(*args, **kwargs)
         self.estudiantes = list(estudiantes)
-        self.curso = curso
         self.asignaturas = list(asignaturas)
         self.notas = {}
         existentes = PromedioAsignatura.objects.filter(
             estudiante_id__in=[e.rut for e in self.estudiantes],
-            curso_id=self.curso.pk,
             asignatura_id__in=[a.pk for a in self.asignaturas],
         ).order_by('id')
         for nota in existentes:
@@ -334,12 +409,8 @@ class PlanillaNotasForm(forms.Form):
             for asignatura in self.asignaturas:
                 guardadas = self.notas.get((estudiante.rut, asignatura.pk), [])
                 valores = [
-                    valor
-                    for valor in (
-                        self.cleaned_data.get(self.nombre(estudiante.rut, asignatura.pk, n))
-                        for n in range(1, MAX_NOTAS_ASIGNATURA + 1)
-                    )
-                    if valor is not None
+                    self.cleaned_data.get(self.nombre(estudiante.rut, asignatura.pk, n))
+                    for n in range(1, MAX_NOTAS_ASIGNATURA + 1)
                 ]
                 for indice, valor in enumerate(valores):
                     if indice < len(guardadas):
@@ -349,7 +420,6 @@ class PlanillaNotasForm(forms.Form):
                     else:
                         crear.append(PromedioAsignatura(
                             estudiante_id=estudiante,
-                            curso_id=self.curso,
                             asignatura_id=asignatura,
                             nota=valor,
                         ))

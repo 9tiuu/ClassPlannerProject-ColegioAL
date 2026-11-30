@@ -2,8 +2,36 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 # from datetime import datetime, date, timedelta
 # from django.utils.timezone import now
+from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 # ID proporcionado por django EN TODOS los MODELOS ---------
+
+class AnioPlanificacion(models.Model):
+    anio = models.PositiveIntegerField(
+        unique=True,
+        error_messages={'unique': 'Ya existe un periodo para este año.'},
+    )
+    fecha_inicio = models.DateField()
+    fecha_termino = models.DateField()
+
+    class Meta:
+        ordering = ['-anio']
+
+    def clean(self):
+        if self.fecha_inicio and self.fecha_termino and self.fecha_termino < self.fecha_inicio:
+            raise ValidationError({'fecha_termino': 'La fecha de término no puede ser anterior a la de inicio.'})
+
+    @classmethod
+    def vigente(cls, hoy=None):
+        hoy = hoy or timezone.localdate()
+        return cls.objects.filter(
+            fecha_inicio__lte=hoy,
+            fecha_termino__gte=hoy,
+        ).order_by('-anio').first()
+
+    def __str__(self) -> str:
+        return f'Planificación {self.anio}: {self.fecha_inicio:%d-%m-%Y} a {self.fecha_termino:%d-%m-%Y}'
 
 class Rol(models.Model):
     name = models.CharField(max_length=50, unique=True)
@@ -146,12 +174,11 @@ class PromedioAsignatura(models.Model):
     nota = models.FloatField(null=True, blank=True)
     estudiante_id = models.ForeignKey(Estudiante, on_delete=models.CASCADE, to_field='rut')
     asignatura_id = models.ForeignKey(Asignatura, on_delete=models.CASCADE)
-    curso_id = models.ForeignKey(Curso, on_delete=models.CASCADE)
     created_at = models.DateField(auto_now_add=True)
 
     def __str__(self) -> str:
         valor = '—' if self.nota is None else self.nota
-        return f'Nota de {self.estudiante_id} en {self.asignatura_id} ({self.curso_id}): {valor}'
+        return f'Nota de {self.estudiante_id} en {self.asignatura_id}: {valor}'
     
 class Aula(models.Model):
     nombre = models.CharField(max_length=50)

@@ -26,6 +26,9 @@ from reportlab.platypus import (
     TableStyle as PDFTableStyle,
 )
 
+from classplanner.models import PlanDeEstudio, PromedioAsignatura
+
+
 reportlab_fonts = Path(reportlab.__file__).parent / 'fonts'
 pdfmetrics.registerFont(TTFont('Vera', str(reportlab_fonts / 'Vera.ttf')))
 pdfmetrics.registerFont(TTFont('Vera-Bold', str(reportlab_fonts / 'VeraBd.ttf')))
@@ -61,6 +64,7 @@ def _build_grade_table_data(notas, asignaturas, promedio_general, asistencia):
         ),
         8,
     )
+
     table_data = [
         ['Asignaturas']
         + [str(numero) for numero in range(1, cantidad_notas + 1)]
@@ -75,10 +79,16 @@ def _build_grade_table_data(notas, asignaturas, promedio_general, asistencia):
             if notas_validas
             else ''
         )
+
         notas_visibles = [
-            _format_pdf_value(valor) for valor in notas_asignatura[:cantidad_notas]
+            _format_pdf_value(valor)
+            for valor in notas_asignatura
         ]
-        notas_visibles.extend([''] * (cantidad_notas - len(notas_visibles)))
+
+        notas_visibles.extend(
+            [''] * (cantidad_notas - len(notas_visibles))
+        )
+
         table_data.append(
             [asignatura.nombres_asignatura_id.nombre] + notas_visibles + [promedio]
         )
@@ -88,12 +98,15 @@ def _build_grade_table_data(notas, asignaturas, promedio_general, asistencia):
         + [''] * cantidad_notas
         + [_format_pdf_value(promedio_general)]
     )
+
     table_data.append(
         ['% ASISTENCIA']
         + [''] * cantidad_notas
         + [_format_pdf_value(asistencia)]
     )
+
     return table_data, cantidad_notas
+
 
 
 def _exportar_notas_pdf(
@@ -116,7 +129,42 @@ def _exportar_notas_pdf(
     estudiante_exportado = estudiante.select_related(
         'curso_id__usuario_id'
     ).get()
+
+    curso = estudiante_exportado.curso_id
+
+    planes = list(
+        PlanDeEstudio.objects.filter(
+            curso_id=curso,
+            asignatura_id__is_active=True,
+        ).select_related(
+            'curso_id',
+            'asignatura_id',
+            'asignatura_id__nombres_asignatura_id',
+            'asignatura_id__areas_planes_diferenciales_id',
+        ).order_by(
+            'asignatura_id__ident'
+        )
+    )
+
+    asignaturas_ids = [plan.asignatura_id_id for plan in planes]
+
+    notas_exportadas = list(
+        PromedioAsignatura.objects.filter(
+            estudiante_id=estudiante_exportado.rut,
+            asignatura_id__in=asignaturas_ids,
+            nota__isnull=False,
+        ).select_related(
+            'asignatura_id',
+            'asignatura_id__nombres_asignatura_id',
+            'asignatura_id__areas_planes_diferenciales_id',
+        ).order_by(
+            'asignatura_id_id',
+            'id',
+        )
+    )
+
     tabla_datos, cantidad_notas = _build_grade_table_data(
+        planes,
         notas_exportadas,
         asignaturas,
         estudiante_exportado.promedio,
@@ -124,6 +172,7 @@ def _exportar_notas_pdf(
     )
 
     pdf_buffer = BytesIO()
+
     document = SimpleDocTemplate(
         pdf_buffer,
         pagesize=letter,
@@ -133,6 +182,7 @@ def _exportar_notas_pdf(
         bottomMargin=90,
         title=f'INFORME DE NOTAS {semestre_texto}',
     )
+
     ancho_disponible = letter[0] - document.leftMargin - document.rightMargin
 
     title_style = ParagraphStyle(
@@ -143,6 +193,7 @@ def _exportar_notas_pdf(
         leading=12,
         alignment=TA_CENTER,
     )
+
     body_style = ParagraphStyle(
         'CertificateBody',
         fontName='Vera',
@@ -150,6 +201,7 @@ def _exportar_notas_pdf(
         leading=12,
         alignment=TA_JUSTIFY,
     )
+
     left_style = ParagraphStyle(
         'TeacherName',
         fontName='Vera',
@@ -157,6 +209,7 @@ def _exportar_notas_pdf(
         leading=12,
         alignment=TA_LEFT,
     )
+
     table_header_style = ParagraphStyle(
         'GradeTableHeader',
         fontName='Vera-Bold',
@@ -164,6 +217,7 @@ def _exportar_notas_pdf(
         leading=9,
         alignment=TA_CENTER,
     )
+
     table_cell_style = ParagraphStyle(
         'GradeTableCell',
         fontName='Vera',
@@ -171,6 +225,7 @@ def _exportar_notas_pdf(
         leading=9,
         alignment=TA_CENTER,
     )
+
     table_subject_style = ParagraphStyle(
         'GradeTableSubject',
         fontName='Vera',
@@ -178,6 +233,7 @@ def _exportar_notas_pdf(
         leading=9,
         alignment=TA_LEFT,
     )
+
     table_label_style = ParagraphStyle(
         'GradeTableLabel',
         fontName='Vera-Bold',
@@ -191,11 +247,13 @@ def _exportar_notas_pdf(
         return Paragraph(escaped_value, style)
 
     image_directory = Path(__file__).resolve().parents[1] / 'img'
+
     logo = Image(
         str(image_directory / 'export' / 'logo_bk.png'),
-        width=132*0.5,
-        height=37*0.5,
+        width=132 * 0.5,
+        height=37 * 0.5,
     )
+
     header = PDFTable(
         [
             [logo],
@@ -203,6 +261,7 @@ def _exportar_notas_pdf(
         ],
         colWidths=[ancho_disponible],
     )
+
     header.setStyle(
         PDFTableStyle(
             [
@@ -226,16 +285,17 @@ def _exportar_notas_pdf(
             estudiante_exportado.apellido_m,
         )
     )
-    curso = estudiante_exportado.curso_id
+
     texto_certificado = (
         'RECONOCIDO OFICIALMENTE POR EL MINISTERIO DE EDUCACIÓN DE LA '
-        'RESPÚBLICA DE CHILE SEGÚN Res. Rec. Oficial/Doc. Traspaso N°409 DEL '
+        'REPÚBLICA DE CHILE SEGÚN Res. Rec. Oficial/Doc. Traspaso N°409 DEL '
         'AÑO 1982 ROL BASE DE DATOS N°67-1 OTORGA EL PRESENTE CERTIFICADO DE '
         f'CALIFICACIONES SEMESTRALES A DON(A) {estudiante_nombre} DEL '
         f'{curso.nivel} {curso.letra} DE ACUERDO AL PLAN Y PROGRAMAS DE '
         'ESTUDIOS APROBADOS POR DECRETO DE EDUCACIÓN N°193 DE 2019 Y '
         'REGLAMENTO DE EVALUACIÓN Y PROMOCIÓN ESCOLAR DTO. EXENTO N°67 DE 2018.'
     )
+
     historia = [
         header,
         Spacer(1, 12),
@@ -250,17 +310,21 @@ def _exportar_notas_pdf(
 
     ancho_asignatura = ancho_disponible * 0.44
     ancho_promedio = 48
+
     ancho_nota = (
         (ancho_disponible - ancho_asignatura - ancho_promedio) / cantidad_notas
         if cantidad_notas
         else 0
     )
+
     anchos_columnas = (
         [ancho_asignatura]
         + [ancho_nota] * cantidad_notas
         + [ancho_promedio]
     )
+
     datos_tabla = []
+
     for row_index, fila in enumerate(tabla_datos):
         datos_tabla.append(
             [
@@ -284,6 +348,7 @@ def _exportar_notas_pdf(
         repeatRows=1,
         hAlign='CENTER',
     )
+
     estilos_tabla = [
         ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
         ('BACKGROUND', (0, 0), (-1, 0), colors.transparent),
@@ -295,6 +360,7 @@ def _exportar_notas_pdf(
         ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
         ('FONTNAME', (0, 0), (-1, 0), 'Vera-Bold'),
     ]
+
     for row_index, fila in enumerate(tabla_datos):
         if fila[0] in ('PROMEDIO GENERAL', '% ASISTENCIA'):
             estilos_tabla.extend(
@@ -303,7 +369,9 @@ def _exportar_notas_pdf(
                     ('BACKGROUND', (0, row_index), (-1, row_index), colors.transparent),
                 ]
             )
+
     tabla.setStyle(PDFTableStyle(estilos_tabla))
+
     historia.extend(
         [
             tabla,
@@ -313,16 +381,21 @@ def _exportar_notas_pdf(
     )
 
     hoy = timezone.localdate()
+
     with PILImage.open(image_directory / 'export' / 'escudo.png') as monkey_image:
         monkey_background = monkey_image.convert('RGBA')
-    monkey_background.putalpha(38) # Imagen con 15% opacidad
+
+    monkey_background.putalpha(38)
+
     monkey_buffer = BytesIO()
     monkey_background.save(monkey_buffer, format='PNG')
     monkey_buffer.seek(0)
+
     monkey_background_reader = ImageReader(monkey_buffer)
 
     def dibujar_pie(canvas, doc):
         canvas.saveState()
+
         canvas.drawImage(
             monkey_background_reader,
             0,
@@ -331,30 +404,50 @@ def _exportar_notas_pdf(
             height=letter[1],
             mask='auto',
         )
+
         canvas.setStrokeColor(colors.black)
         canvas.setLineWidth(0.5)
+
         firma_y = 100
         firma_ancho = 135
+
         izquierda = doc.leftMargin + 8
         derecha = letter[0] - doc.rightMargin - firma_ancho - 8
-        canvas.line(izquierda, firma_y, izquierda + firma_ancho, firma_y)
-        canvas.line(derecha, firma_y, derecha + firma_ancho, firma_y)
+
+        canvas.line(
+            izquierda,
+            firma_y,
+            izquierda + firma_ancho,
+            firma_y,
+        )
+
+        canvas.line(
+            derecha,
+            firma_y,
+            derecha + firma_ancho,
+            firma_y,
+        )
+
         canvas.setFont('Vera', 8)
+
         canvas.drawCentredString(
             izquierda + firma_ancho / 2,
             firma_y - 16,
             'Profesor Jefe',
         )
+
         canvas.drawCentredString(
             derecha + firma_ancho / 2,
             firma_y - 16,
             'Director',
         )
+
         canvas.drawRightString(
             letter[0] - doc.rightMargin,
             20,
             f'Arica, {hoy.day} de {hoy.strftime("%B")} de {hoy.year}',
         )
+
         canvas.restoreState()
 
     document.build(
@@ -362,6 +455,15 @@ def _exportar_notas_pdf(
         onFirstPage=dibujar_pie,
         onLaterPages=dibujar_pie,
     )
-    response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename=InformeDeNotas_{str(estudiante_nombre).replace(" ", "")}.pdf'
+
+    response = HttpResponse(
+        pdf_buffer.getvalue(),
+        content_type='application/pdf',
+    )
+
+    response['Content-Disposition'] = (
+        f'attachment; filename=InformeDeNotas_'
+        f'{str(estudiante_nombre).replace(" ", "")}.pdf'
+    )
+
     return response

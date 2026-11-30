@@ -22,7 +22,7 @@ from math import floor
 from pathlib import Path
 
 from easyaudit.models import CRUDEvent, LoginEvent
-from .models import Rol, Usuario, NombresAsignatura, AreasPlanesDiferenciales, Asignatura, PlanDeEstudio, Curso, Estudiante, Aula, PromedioAsignatura, CargaHoraria, Bloque, BloqueDeClase, Horario, BloqueNoLectivo
+from .models import Rol, Usuario, NombresAsignatura, AreasPlanesDiferenciales, Asignatura, PlanDeEstudio, Curso, Estudiante, Aula, PromedioAsignatura, CargaHoraria, Bloque, BloqueDeClase, Horario, BloqueNoLectivo, AnioPlanificacion
 from .forms import (
     RolForm, UsuarioForm, UserUpdateForm,
     PlanDeEstudioCreateForm, PlanDeEstudioUpdateForm,
@@ -31,6 +31,7 @@ from .forms import (
     AulaCreateForm, AulaUpdateForm,
     EstudiantesCreateForm, EstudiantesUpdateForm,
     PlanillaNotasForm, MIN_NOTAS_PROMEDIO,
+    AnioPlanificacionForm, BloqueForm,
 )
 
 from django.contrib.auth import logout, get_user_model
@@ -40,7 +41,7 @@ from django.contrib.auth.decorators import login_required
 from django.utils.decorators import method_decorator
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Q
+from django.db.models import Q, Exists, OuterRef
 from django.db.models.query import QuerySet
 from functools import wraps
 from .static.classplanner.py.exportar_planes import exportar_planes
@@ -108,16 +109,8 @@ def periodo_planificacion_required():
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            año_actual = datetime.now().year
-            hoy = datetime.now().date()
-            if (
-                hoy < datetime(
-                    año_actual, month=8, day=1
-                ).date() or 
-                hoy > datetime(
-                    año_actual+1, month=1, day=31
-                ).date()
-            ):
+            es_root = request.user.rol is not None and request.user.rol.name == 'root'
+            if not es_root and not AnioPlanificacion.vigente():
                 raise PermissionDenied(
                     'No se puede acceder a esta página fuera del periodo de planificación'
                 )
@@ -126,35 +119,115 @@ def periodo_planificacion_required():
         return wrapper
     return decorator
 
-# ----------------------------------- # HOME / DASHBOARD
+@login_required
+@roles_required('root', 'Administrador', 'Director')
+def PeriodoPlanificacion(request):
+    if request.method == 'POST':
+        periodo = AnioPlanificacion.objects.filter(pk=a_int(request.POST.get('id'))).first()
+        form = AnioPlanificacionForm(request.POST, instance=periodo)
+        if not form.is_valid():
+            return JsonResponse(
+                {'ok': False, 'errores': {campo: lista[0] for campo, lista in form.errors.items()}},
+                status=400,
+            )
+        form.save()
+    vigente = AnioPlanificacion.vigente()
+    return JsonResponse({
+        'ok': True,
+        'vigente': vigente.pk if vigente else None,
+        'periodos': [
+            {
+                'id': p.pk,
+                'anio': p.anio,
+                'fecha_inicio': p.fecha_inicio.isoformat(),
+                'fecha_termino': p.fecha_termino.isoformat(),
+            }
+            for p in AnioPlanificacion.objects.all()
+        ],
+    })
 
+def a_hora(valor):
+    try:
+        return datetime.strptime(valor, '%H:%M').time()
+    except (TypeError, ValueError):
+        return None
+
+@login_required
+@roles_required('root', 'Administrador', 'Director')
+def Planificacion(request):
+    return render(request, 'classplanner/periodoplanificacion/planificacion.html')
+
+@login_required
+@roles_required('root', 'Administrador', 'Director')
+def BloquesHorarios(request):
+    if request.method == 'POST':
+        inicio_anterior = a_hora(request.POST.get('anterior_inicio'))
+        termino_anterior = a_hora(request.POST.get('anterior_termino'))
+        anterior = (inicio_anterior, termino_anterior) if inicio_anterior and termino_anterior else None
+
+        if request.POST.get('accion') == 'eliminar':
+            if not anterior:
+                return JsonResponse(
+                    {'ok': False, 'errores': {'bloque': 'No se encontró el bloque.'}},
+                    status=400,
+                )
+            try:
+                Bloque.objects.filter(hora_inicio=anterior[0], hora_termino=anterior[1]).delete()
+            except RestrictedError:
+                return JsonResponse(
+                    {'ok': False, 'errores': {'bloque': 'Este bloque tiene clases asignadas en algún horario, no se puede eliminar.'}},
+                    status=400,
+                )
+        else:
+            form = BloqueForm(request.POST, anterior=anterior)
+            if not form.is_valid():
+                return JsonResponse(
+                    {'ok': False, 'errores': {campo: lista[0] for campo, lista in form.errors.items()}},
+                    status=400,
+                )
+            form.save()
+    tramos = (
+        Bloque.objects
+        .order_by('hora_inicio', 'hora_termino')
+        .values_list('hora_inicio', 'hora_termino')
+        .distinct()
+    )
+    return JsonResponse({
+        'ok': True,
+        'bloques': [
+            {'inicio': inicio.strftime('%H:%M'), 'termino': termino.strftime('%H:%M')}
+            for inicio, termino in tramos
+        ],
+    })
+
+# ----------------------------------- # HOME / DASHBOARD
 DIAS_SEMANA = [(1, 'Lunes'), (2, 'Martes'), (3, 'Miércoles'), (4, 'Jueves'), (5, 'Viernes')]
 
+def anios_con_datos():
+    return set(
+        CargaHoraria.objects.exclude(anio_planificacion__isnull=True)
+        .values_list('anio_planificacion', flat=True)
+    ) | set(
+        Horario.objects.exclude(anio_planificacion__isnull=True)
+        .values_list('anio_planificacion', flat=True)
+    )
+
 def obtener_anios_dashboard():
-    anios = set(
-        CargaHoraria.objects
-        .exclude(anio_planificacion__isnull=True)
-        .values_list('anio_planificacion', flat=True)
-    )
-    anios.update(
-        Horario.objects
-        .exclude(anio_planificacion__isnull=True)
-        .values_list('anio_planificacion', flat=True)
-    )
-    anios.update((timezone.now().year, anio_de_planificacion()))
-    return sorted(anios, reverse=True)
+    return sorted(anios_con_datos() | {timezone.now().year, anio_de_planificacion()}, reverse=True)
+
+def filtro_anio_horario(anio):
+    filtro = Q(horario_id__anio_planificacion=anio)
+    if anio == timezone.now().year:
+        filtro |= Q(horario_id__anio_planificacion__isnull=True)
+    return filtro
 
 def seleccionar_anio(anio, anios):
     anio_actual = timezone.now().year
-
     if anio in anios:
         return anio
-
     proximos = [a for a in anios if a >= anio_actual]
-
     if anio_actual in anios:
         return anio_actual
-
     return min(proximos) if proximos else max(anios)
 
 @login_required
@@ -163,17 +236,14 @@ def Home(request):
     rol = request.user.rol.name if request.user.rol else None
     es_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
     anio = a_int(request.GET.get('anio'))
-
     if rol in ('root', 'Administrador', 'Director'):
         datos = datos_dashboard_admin(anio)
         if es_ajax:
             return JsonResponse(datos)
         context.update(datos)
-
     elif rol == 'Docente':
-        datos = datos_dashboard_docente(request.user, anio)
+        datos = datos_dashboard_docente(request.user, anio, request.GET.get('curso'))
         jornadas = horario_docente(request.user, datos['anio'])
-
         if es_ajax:
             datos['horario_html'] = render_to_string(
                 'classplanner/dashboards/horario_docente_tabla.html',
@@ -181,11 +251,9 @@ def Home(request):
                 request=request,
             )
             return JsonResponse(datos)
-
         context.update(datos)
         context['jornadas'] = jornadas
         context['dias'] = DIAS_SEMANA
-
     return render(request, 'classplanner/base.html', context)
 
 @login_required
@@ -195,42 +263,27 @@ def dashboard_admin_data(request):
 
 def datos_dashboard_admin(anio=None):
     anio_actual = timezone.now().year
-
-    con_datos = set(
-        CargaHoraria.objects.exclude(anio_planificacion__isnull=True)
-        .values_list('anio_planificacion', flat=True)
-    ) | set(
-        Horario.objects.exclude(anio_planificacion__isnull=True)
-        .values_list('anio_planificacion', flat=True)
-    )
+    con_datos = anios_con_datos()
     anios = sorted(con_datos | {anio_actual, anio_de_planificacion()}, reverse=True)
-
     if anio not in anios:
         proximos = [a for a in con_datos if a >= anio_actual]
         if anio_actual in con_datos or not con_datos:
             anio = anio_actual
         else:
             anio = min(proximos) if proximos else max(con_datos)
-
-    cargas_anio = CargaHoraria.objects.filter( # La carga horaria sí depende del año seleccionado
-        anio_planificacion=anio,
-        usuario_id__rol__name='Docente',
-    )
     cargas = (
-        cargas_anio
+        CargaHoraria.objects
+        .filter(anio_planificacion=anio, usuario_id__rol__name='Docente')
         .select_related('usuario_id')
         .order_by('-hrs_contrato')[:5]
     )
-
     total_docentes = Usuario.objects.filter( # Los datos generales se obtienen directamente de la DB
         rol__name='Docente',
         is_active=True,
     ).count()
-
     total_asignaturas = Asignatura.objects.count()
     total_estudiantes = Estudiante.objects.filter(is_active=True).count()
     total_cursos = Curso.objects.count()
-
     totales = {
         fila['curso_id']: fila['total']
         for fila in (
@@ -240,7 +293,6 @@ def datos_dashboard_admin(anio=None):
             .annotate(total=Count('rut'))
         )
     }
-
     por_nivel = {}
     for curso in Curso.objects.all():
         fila = por_nivel.setdefault(
@@ -251,7 +303,6 @@ def datos_dashboard_admin(anio=None):
             fila[curso.letra] += totales.get(curso.pk, 0)
 
     orden = sorted(por_nivel, key=lambda nivel: (not nivel.endswith('B'), nivel))
-
     return {
         'anio': anio,
         'anios': anios,
@@ -274,97 +325,102 @@ def nombre_asignatura(asignatura):
     nombre = asignatura.nombres_asignatura_id
     return nombre.nombre if nombre else asignatura.ident
 
-def datos_dashboard_docente(usuario, anio=None):
+def datos_dashboard_docente(usuario, anio=None, curso=None):
     anio_actual = timezone.now().year
-
     anios_carga = set(
         CargaHoraria.objects
         .filter(usuario_id=usuario)
         .exclude(anio_planificacion__isnull=True)
         .values_list('anio_planificacion', flat=True)
     )
-
     anios_horario = set(
         BloqueDeClase.objects
         .filter(usuario_id=usuario)
         .exclude(horario_id__anio_planificacion__isnull=True)
         .values_list('horario_id__anio_planificacion', flat=True)
     )
-
     anios = sorted(anios_carga | anios_horario | {anio_actual}, reverse=True)
-
     if anio not in anios:
         anio = anio_actual
-
-    filtro_anio = Q(horario_id__anio_planificacion=anio)
-
-    # Los horarios antiguos sin año se consideran parte del año actual.
-    if anio == anio_actual:
-        filtro_anio |= Q(horario_id__anio_planificacion__isnull=True)
-
     clases = (
         BloqueDeClase.objects
         .filter(usuario_id=usuario)
-        .filter(filtro_anio)
+        .filter(filtro_anio_horario(anio))
         .select_related(
             'asignatura_id__nombres_asignatura_id',
             'curso_id',
         )
     )
-
     asignaturas = {}
     cursos = {}
     pares = set()
-
     for c in clases:
         asignaturas[c.asignatura_id_id] = nombre_asignatura(c.asignatura_id)
         cursos[c.curso_id_id] = c.curso_id
         pares.add((c.curso_id_id, c.asignatura_id_id))
-
     cursos_ordenados = sorted(
         cursos.values(),
         key=lambda curso: (not curso.nivel.endswith('B'), curso.nivel, curso.letra),
     )
+    if curso not in {str(pk) for pk in cursos}:
+        curso = None
     asignaturas_ordenadas = sorted(asignaturas.items(), key=lambda item: item[1])
-
     curso_de = dict(
         Estudiante.objects
         .filter(is_active=True, curso_id__in=list(cursos))
         .values_list('rut', 'curso_id')
     )
-
-    # notas_por = {}
-    # filas_notas = (
-    #     PromedioAsignatura.objects
-    #     .filter(
-    #         estudiante_id__in=list(curso_de),
-    #         plan_de_estudio_id__asignatura_id__in=list(asignaturas),
-    #         nota__isnull=False,
-    #     )
-    #     .values_list('estudiante_id', 'plan_de_estudio_id__asignatura_id', 'nota')
-    # )
-
-    # for rut, asignatura_id, nota in filas_notas:
-    #     notas_por.setdefault((rut, asignatura_id), []).append(nota)
-
+    notas_por = {}
+    filas_notas = (
+        PromedioAsignatura.objects
+        .filter(
+            estudiante_id__in=list(curso_de),
+            asignatura_id__in=list(asignaturas),
+            nota__isnull=False,
+        )
+        .values_list('estudiante_id', 'asignatura_id', 'nota')
+    )
+    for rut, asignatura_id, nota in filas_notas:
+        notas_por.setdefault((rut, asignatura_id), []).append(nota)
     riesgo = {pk: 0 for pk in asignaturas}
-
-    # for (rut, asignatura_id), valores in notas_por.items():
-    #     if len(valores) < MIN_NOTAS_PROMEDIO:
-    #         continue
-    #     if (curso_de[rut], asignatura_id) not in pares:
-    #         continue
-    #     if sum(valores) / len(valores) < 4:
-    #         riesgo[asignatura_id] += 1
-
+    reprobando = []
+    for (rut, asignatura_id), valores in notas_por.items():
+        if len(valores) < MIN_NOTAS_PROMEDIO:
+            continue
+        if (curso_de[rut], asignatura_id) not in pares:
+            continue
+        if curso and str(curso_de[rut]) != curso:
+            continue
+        promedio = sum(valores) / len(valores)
+        if promedio < 4:
+            riesgo[asignatura_id] += 1
+            reprobando.append((rut, asignatura_id, promedio))
+    nombres = {
+        e.rut: str(e)
+        for e in Estudiante.objects.filter(rut__in=[r[0] for r in reprobando])
+    }
+    lista_reprobando = sorted(
+        (
+            {
+                'estudiante': nombres.get(rut, rut),
+                'asignatura': asignaturas[asignatura_id],
+                'curso': str(cursos[curso_de[rut]]),
+                'promedio': round(promedio, 1),
+            }
+            for rut, asignatura_id, promedio in reprobando
+        ),
+        key=lambda f: (f['asignatura'], f['promedio'], f['estudiante']),
+    )
     carga = CargaHoraria.objects.filter(
         usuario_id=usuario,
         anio_planificacion=anio,
     ).first()
-
     return {
         'anio': anio,
         'anios': anios,
+        'curso': curso or '',
+        'lista_cursos': [{'id': c.pk, 'nombre': str(c)} for c in cursos_ordenados],
+        'reprobando': lista_reprobando,
         'total_asignaturas': len(asignaturas),
         'total_cursos': len(cursos),
         'total_bloques': clases.count(),
@@ -379,15 +435,10 @@ def datos_dashboard_docente(usuario, anio=None):
     }
 
 def horario_docente(usuario, anio):
-    filtro_anio = Q(horario_id__anio_planificacion=anio)
-
-    if anio == timezone.now().year:
-        filtro_anio |= Q(horario_id__anio_planificacion__isnull=True)
-
     clases = (
         BloqueDeClase.objects
         .filter(usuario_id=usuario)
-        .filter(filtro_anio)
+        .filter(filtro_anio_horario(anio))
         .select_related(
             'bloque_id',
             'asignatura_id__nombres_asignatura_id',
@@ -404,28 +455,21 @@ def horario_docente(usuario, anio):
     jornadas = []
 
     for codigo, nombre in (('JM', 'Jornada de mañana'), ('JT', 'Jornada de tarde')):
-        filas, tiene_clases, numero = [], False, 0
+        filas, numero = [], 0
 
         for b in bloques_por_jornada[codigo]:
-            celdas = [
-                ocupadas.get((DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']))
-                for n in sorted(DIAS_CODIGO)
-            ]
-
-            if any(celdas):
-                tiene_clases = True
-
-            if not b['es_recreo']:
-                numero += 1
-
-            filas.append({**b, 'numero': numero, 'celdas': celdas})
-
-        if tiene_clases:
-            jornadas.append({
-                'codigo': codigo,
-                'nombre': nombre,
-                'filas': filas,
+            numero += 1
+            filas.append({
+                **b,
+                'numero': numero,
+                'celdas': [
+                    ocupadas.get((DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']))
+                    for n in sorted(DIAS_CODIGO)
+                ],
             })
+
+        if any(any(f['celdas']) for f in filas):
+            jornadas.append({'codigo': codigo, 'nombre': nombre, 'filas': filas})
 
     return jornadas
 
@@ -1398,8 +1442,14 @@ class UpdateEstudiante(UpdateView):
             apellido_m=apellido_m.capitalize(),
             curso_id=form.cleaned_data['curso_id'],
         )
+        # recalcular el promedio al cambiar de curso
+        cambio_curso = form.cleaned_data['curso_id'].pk != int(self.kwargs['curso_id'])
         messages.success(self.request, '¡Estudiante actualizado con éxito!')
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if cambio_curso:
+            PromedioAsignatura.objects.filter(estudiante_id=self.kwargs['rut']).delete()
+        actualizar_promedios([self.kwargs['rut']])
+        return response
 
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root', 'Administrador', 'Director'), name='dispatch')
@@ -1453,10 +1503,16 @@ def obtener_planes(curso, solo_diferenciales=False):
 
 def actualizar_promedios(ruts):
     por_estudiante = defaultdict(list)
+    vigentes = PlanDeEstudio.objects.filter(
+        curso_id=OuterRef('estudiante_id__curso_id'),
+        asignatura_id=OuterRef('asignatura_id'),
+        asignatura_id__is_active=True,
+    )
     medias = (
         PromedioAsignatura.objects
         .filter(estudiante_id__in=ruts, nota__isnull=False)
-        .values('estudiante_id', 'curso_id', 'asignatura_id')
+        .filter(Exists(vigentes))
+        .values('estudiante_id', 'asignatura_id')
         .annotate(media=Avg('nota'))
     )
     for fila in medias:
@@ -1470,6 +1526,14 @@ def actualizar_promedios(ruts):
 
 def actualizar_promedio_estudiante(rut):
     return actualizar_promedios([rut])[rut]
+
+def limpiar_notas_huerfanas(curso):
+    huerfanas = PromedioAsignatura.objects.filter(estudiante_id__curso_id=curso).exclude(
+        asignatura_id__in=PlanDeEstudio.objects.filter(curso_id=curso).values('asignatura_id')
+    )
+    ruts = list(huerfanas.values_list('estudiante_id', flat=True).distinct())
+    huerfanas.delete()
+    actualizar_promedios(ruts)
 
 def clases_docente(usuario):
     return BloqueDeClase.objects.filter(
@@ -1540,7 +1604,6 @@ class ListPromedioAsignatura(View):
         return PlanillaNotasForm(
             datos,
             estudiantes=[estudiante],
-            curso=estudiante.curso_id,
             asignaturas=[p.asignatura_id for p in planes],
         )
 
@@ -1572,7 +1635,6 @@ class ListPromedioAsignatura(View):
             'form': form,
             'notas': PromedioAsignatura.objects.filter(
                 estudiante_id=estudiante.rut,
-                curso_id=estudiante.curso_id,
                 asignatura_id__in=[a.pk for a in form.asignaturas],
             ).select_related(
                 'asignatura_id__nombres_asignatura_id'
@@ -1629,7 +1691,6 @@ class NotasDocente(View):
         if plan:
             form = PlanillaNotasForm(
                 estudiantes=contexto['estudiantes'],
-                curso=contexto['curso_seleccionado'],
                 asignaturas=[plan.asignatura_id],
             )
         return self.render_page(request, contexto, form)
@@ -1642,7 +1703,6 @@ class NotasDocente(View):
         form = PlanillaNotasForm(
             request.POST,
             estudiantes=contexto['estudiantes'],
-            curso=contexto['curso_seleccionado'],
             asignaturas=[plan.asignatura_id],
         )
         if form.is_valid():
@@ -1927,6 +1987,7 @@ def CreatePlanDeEstudioForm(request): # hacer validacion hrs plan curso >= total
                     PlanDeEstudio.objects.bulk_create(
                         [PlanDeEstudio(**plan) for plan in planes]
                     )
+                    
                 messages.success(
                     request,
                     '¡Planes de estudio añadidos con éxito!'
@@ -2074,9 +2135,8 @@ def UpdatePlanDeEstudioForm(request, pk=None): # hacer validacion hrs plan curso
 
             with transaction.atomic():
                 for plan in planes_existentes.values():
-                    if plan not in planesDelete and plan not in planesUpdate and plan not in planesDelete:
+                    if plan not in planesDelete and plan not in planesUpdate:
                         planesDelete.append(plan)
-                        
                 PlanDeEstudio.objects.bulk_update(
                     planesUpdate,
                     ['hrs_asignatura', 'asignatura_id']
@@ -2087,6 +2147,7 @@ def UpdatePlanDeEstudioForm(request, pk=None): # hacer validacion hrs plan curso
                     PlanDeEstudio.objects.filter(
                         pk__in=[plan.pk for plan in planesDelete]
                     ).delete()
+                limpiar_notas_huerfanas(curso)
 
             response = render(
                 request,
@@ -2610,6 +2671,14 @@ def DescargarHorario(request, filename):
         filename=nombre.name,
     )
 
+def estado_periodo(periodo):
+    hoy = timezone.localdate()
+    if hoy < periodo.fecha_inicio:
+        return 'proximo', (periodo.fecha_inicio - hoy).days
+    if hoy > periodo.fecha_termino:
+        return 'cerrado', (hoy - periodo.fecha_termino).days
+    return 'vigente', (periodo.fecha_termino - hoy).days
+
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
@@ -2727,7 +2796,13 @@ def ListHorarios(request):
 
             if tiene_clases: # solo se muestran las jornadas con clases
                 jornadas.append({'codigo': codigo, 'nombre': nombre, 'filas': filas})
-
+    periodo = None
+    periodo_estado = None
+    periodo_dias = 0
+    if horario_sel and horario_sel.anio_planificacion:
+        periodo = AnioPlanificacion.objects.filter(anio=horario_sel.anio_planificacion).first()
+    if periodo:
+        periodo_estado, periodo_dias = estado_periodo(periodo)
     dias = [(1, 'Lunes'), (2, 'Martes'), (3, 'Miércoles'), (4, 'Jueves'), (5, 'Viernes')]
 
     return render(request, 'classplanner/horarios/horarioslist.html', {
@@ -2737,6 +2812,9 @@ def ListHorarios(request):
         'horario_sel': horario_sel,
         'jornadas': jornadas,
         'dias': dias,
+        'periodo': periodo,
+        'periodo_estado': periodo_estado,
+        'periodo_dias': periodo_dias,
     })
 
 def leer_casillas(post, bloques_por_jornada):
@@ -2839,6 +2917,9 @@ def datos_para_horario(anio):
     return cursos, planes_data, docentes_data
 
 def anio_de_planificacion(hoy=None):
+    periodo = AnioPlanificacion.vigente(hoy)
+    if periodo:
+        return periodo.anio
     hoy = hoy or date.today()
     return hoy.year + 1 if hoy.month >= 8 else hoy.year
 
