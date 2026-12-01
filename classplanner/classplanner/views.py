@@ -130,7 +130,21 @@ def PeriodoPlanificacion(request):
                 {'ok': False, 'errores': {campo: lista[0] for campo, lista in form.errors.items()}},
                 status=400,
             )
-        form.save()
+        else:
+            anio = int(request.POST.get('anio'))
+            if anio < datetime.today().year:
+                return JsonResponse(
+                    {'ok': False, 'errores': {campo: lista[0] for campo, lista in form.errors.items()}},
+                    status=400,
+                )
+            elif not AnioPlanificacion.objects.filter(anio=request.POST.get('anio')).exists():
+                i = AnioPlanificacion()
+                form = AnioPlanificacionForm(request.POST, instance=i)
+                form.save()
+            else: 
+                form = AnioPlanificacionForm(request.POST, instance=periodo)
+                form.save()
+
     vigente = AnioPlanificacion.vigente()
     return JsonResponse({
         'ok': True,
@@ -1569,7 +1583,6 @@ def ExportarNotas(request, rut, export):
     asignaturas = [plan.asignatura_id for plan in planes]
     notas_estudiante = PromedioAsignatura.objects.filter(
         estudiante_id=estudiante.rut,
-        curso_id=estudiante.curso_id,
         asignatura_id__in=[asignatura.pk for asignatura in asignaturas],
     ).order_by(
         'asignatura_id__ident',
