@@ -13,13 +13,13 @@ from datetime import time
 
 class AnioPlanificacionForm(forms.ModelForm):
     anio = forms.IntegerField(
-        min_value=2000,
+        min_value=now().year+1,
         max_value=2100,
         error_messages={
             'required': 'Ingrese el año a planificar.',
             'invalid': 'Ingrese un año válido.',
-            'min_value': 'Ingrese un año válido de 4 dígitos.',
-            'max_value': 'Ingrese un año válido de 4 dígitos.',
+            'min_value': f'El año de planificación mínimo aceptado es {now().year+1}.',
+            'max_value': 'El año de planificación máximo aceptado es 2100.',
         },
     )
 

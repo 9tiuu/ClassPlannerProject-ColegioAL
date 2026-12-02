@@ -43,27 +43,14 @@ def _format_pdf_value(value):
 
 
 def _build_grade_table_data(notas, asignaturas, promedio_general, asistencia):
-    notas_por_asignatura = {asignatura.pk: [] for asignatura in asignaturas}
+    asignaturas_ordenadas = list(asignaturas)
+    notas_por_asignatura = {
+        asignatura.pk: [] for asignatura in asignaturas_ordenadas
+    }
     for nota in notas:
         notas_por_asignatura[nota.asignatura_id_id].append(nota.nota)
 
-    asignaturas_ordenadas = sorted(
-        asignaturas,
-        key=lambda asignatura: (
-            asignatura.areas_planes_diferenciales_id is not None,
-            asignatura.nombres_asignatura_id.nombre.casefold(),
-        ),
-    )
-    cantidad_notas = min(
-        max(
-            (
-                len(notas_por_asignatura[asignatura.pk])
-                for asignatura in asignaturas_ordenadas
-            ),
-            default=0,
-        ),
-        8,
-    )
+    cantidad_notas = 8
 
     table_data = [
         ['Asignaturas']
@@ -82,7 +69,7 @@ def _build_grade_table_data(notas, asignaturas, promedio_general, asistencia):
 
         notas_visibles = [
             _format_pdf_value(valor)
-            for valor in notas_asignatura
+            for valor in notas_asignatura[:cantidad_notas]
         ]
 
         notas_visibles.extend(
@@ -150,7 +137,6 @@ def _exportar_notas_pdf(
         PromedioAsignatura.objects.filter(
             estudiante_id=estudiante_exportado.rut,
             asignatura_id__in=asignaturas_ids,
-            nota__isnull=False,
         ).select_related(
             'asignatura_id',
             'asignatura_id__nombres_asignatura_id',
@@ -162,7 +148,6 @@ def _exportar_notas_pdf(
     )
 
     tabla_datos, cantidad_notas = _build_grade_table_data(
-        planes,
         notas_exportadas,
         asignaturas,
         estudiante_exportado.promedio,
