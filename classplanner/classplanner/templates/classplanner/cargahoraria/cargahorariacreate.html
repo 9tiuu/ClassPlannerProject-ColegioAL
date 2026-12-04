@@ -48,7 +48,7 @@
                 </div>
                 <div class="flex flex-col w-full">
                     <label for="hrs_contrato" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Horas de contrato <b class="text-red-600">*</b></label>
-                    <input type="number" name="hrs_contrato" id="hrs_contrato" value="{{ form.hrs_contrato.value|default:"" }}" class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="Ej: 36">
+                    <input type="number" name="hrs_contrato" id="hrs_contrato" value="{{ form.hrs_contrato.value|default:"" }}" class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" min="1" max="60" placeholder="Ej: 36">
 
                     {% if form.hrs_contrato.errors %}
                     <div class="errors mb-2">

@@ -46,7 +46,7 @@
                 <label for="id_cupos" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">
                     Capacidad de alumnos <b class="text-red-600">*</b>
                 </label>
-                <input type="number" name="cupos" id="id_cupos" value="{{ form.cupos.value|default_if_none:'' }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" min="1" step="1" placeholder="Ej: 35" required>
+                <input type="number" name="cupos" id="id_cupos" value="{{ form.cupos.value|default_if_none:'' }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" min="1" max="70" step="1" placeholder="Ej: 35" required>
 
                 {% if form.cupos.errors %}
                 <div class="mb-2">

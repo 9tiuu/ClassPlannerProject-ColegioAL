@@ -3,9 +3,11 @@
                 <thead class="text-sm text-left text-slate-700 dark:text-white bg-slate-200 dark:bg-[#10141f] text-body bg-neutral-secondary-soft border-b rounded-base border-default dark:border-slate-800">
                     <tr>
                         <th scope="col" class="w-px whitespace-nowrap pr-2 pl-6 py-3 center">
-                            <span class="sr-only">Seleccionar todas las cargas horarias</span>
-                            <input class="mx-auto block h-5 w-5 cursor-pointer rounded border border-slate-400 bg-white accent-[#234FA8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234FA8] [color-scheme:light] dark:border-slate-500 dark:bg-[#10141f] dark:accent-blue-400 dark:focus-visible:ring-blue-400 dark:[color-scheme:dark]"
-                                title="Seleccionar todas las cargas horarias" type="checkbox" name="export_checkbox" id="exportar_todo" value="exportar_todo" onchange="seleccionarCargas(this)">
+                            <a title="Ver todas las cargas históricas" href="{% url 'cargashistorica' %}">
+                                <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="24" height="24" viewBox="0,0,256,256">
+                                    <g fill="currentColor" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" font-size="none" text-anchor="none" style="mix-blend-mode: normal"><g transform="scale(4,4)"><path d="M40,10c-1.104,0 -2,0.896 -2,2c0,1.104 0.896,2 2,2h7.17188l-16.58594,16.58594c-0.781,0.781 -0.781,2.04713 0,2.82812c0.391,0.391 0.90206,0.58594 1.41406,0.58594c0.512,0 1.02306,-0.19494 1.41406,-0.58594l16.58594,-16.58594v7.17188c0,1.104 0.896,2 2,2c1.104,0 2,-0.896 2,-2v-12c0,-1.104 -0.896,-2 -2,-2zM18,12c-3.309,0 -6,2.691 -6,6v28c0,3.309 2.691,6 6,6h28c3.309,0 6,-2.691 6,-6v-12c0,-1.104 -0.896,-2 -2,-2c-1.104,0 -2,0.896 -2,2v12c0,1.103 -0.897,2 -2,2h-28c-1.103,0 -2,-0.897 -2,-2v-28c0,-1.103 0.897,-2 2,-2h12c1.104,0 2,-0.896 2,-2c0,-1.104 -0.896,-2 -2,-2z"></path></g></g>
+                                </svg>
+                            </a>
                         </th>
                         <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
                             Docente/Profesor
@@ -32,9 +34,11 @@
                     {% for c in cargahoraria %}
                     <tr class="border-b border-default odd:bg-white even:bg-white even:dark:bg-[#171c2b] dark:odd:bg-[#171c2b] dark:border-b-slate-800 hover:bg-slate-50 dark:hover:bg-[#1d2236]">
                         <td class="w-px whitespace-nowrap pr-2 pl-6 py-4 text-center">
-                            <span class="sr-only">Seleccionar carga horaria</span>
-                            <input class="h-5 w-5 cursor-pointer rounded border border-slate-400 bg-white accent-[#234FA8] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#234FA8] [color-scheme:light] dark:border-slate-500 dark:bg-[#171c2b] dark:accent-blue-400 dark:focus-visible:ring-blue-400 dark:[color-scheme:dark]"
-                                title="Seleccionar" type="checkbox" name="export_checkbox" id="{{ c.usuario_id }}" value="{{ c.pk }}">
+                            <a title="Ir a carga histórica de {{c.anio_planificacion}}" href="{% url 'cargashistorica' %}?fecha_desde={{c.anio_planificacion}}&fecha_hasta={{c.anio_planificacion}}">
+                                <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="24" height="24" viewBox="0,0,256,256">
+                                    <g fill="currentColor" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" font-size="none" text-anchor="none" style="mix-blend-mode: normal"><g transform="scale(4,4)"><path d="M40,10c-1.104,0 -2,0.896 -2,2c0,1.104 0.896,2 2,2h7.17188l-16.58594,16.58594c-0.781,0.781 -0.781,2.04713 0,2.82812c0.391,0.391 0.90206,0.58594 1.41406,0.58594c0.512,0 1.02306,-0.19494 1.41406,-0.58594l16.58594,-16.58594v7.17188c0,1.104 0.896,2 2,2c1.104,0 2,-0.896 2,-2v-12c0,-1.104 -0.896,-2 -2,-2zM18,12c-3.309,0 -6,2.691 -6,6v28c0,3.309 2.691,6 6,6h28c3.309,0 6,-2.691 6,-6v-12c0,-1.104 -0.896,-2 -2,-2c-1.104,0 -2,0.896 -2,2v12c0,1.103 -0.897,2 -2,2h-28c-1.103,0 -2,-0.897 -2,-2v-28c0,-1.103 0.897,-2 2,-2h12c1.104,0 2,-0.896 2,-2c0,-1.104 -0.896,-2 -2,-2z"></path></g></g>
+                                </svg>
+                            </a>
                         </td>
                         <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal capitalize">
                             {{ c.usuario_id }}

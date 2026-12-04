@@ -1,10 +1,17 @@
         <div class="space-y-3 text-sm dark:text-white">
             {% if horario %}
-            <div class="flex items-start md:flex-row flex-col-reverse gap-2 mb-2">
-                <p class="text-base font-semibold text-slate-600 dark:text-white">Distribución de Horas de Aula por Bloques</p>
-                <p class="text-orange-600 dark:text-orange-500 text-xs font-semibold bg-orange-600/20 px-2 py-1 text-center w-32 rounded">
-                    Planificación {{ horario.anio_planificacion }}
-                </p>
+            <div class="flex md:justify-between md:flex-row flex-col-reverse gap-2 mb-2 w-full">
+                <div class="flex md:flex-row items-center flex-col-reverse gap-2">
+                    <p class="text-base font-semibold text-slate-600 dark:text-white">Distribución de Horas de Aula por Bloques</p>
+                    <p class="text-orange-600 dark:text-orange-500 text-xs font-semibold bg-orange-600/20 px-2 py-1 text-center w-32 rounded">
+                        Planificación {{ horario.anio_planificacion }}
+                    </p>
+                </div>
+                <div class="flex md:flex-row items-center flex-col-reverse gap-2">
+                    <p class="flex w-fit items-center justify-center gap-1 rounded px-3 py-1 text-center text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-[#262d48] dark:hover:bg-[#1d2236] hover:transition transition hover:duration-300 duration-300 text-slate-700 dark:text-white">
+                        Profesor jefe: {{ curso.usuario_id }}
+                    </p>
+                </div>
             </div>
             {% endif %}
 

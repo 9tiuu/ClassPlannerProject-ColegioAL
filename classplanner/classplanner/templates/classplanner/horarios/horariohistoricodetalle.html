@@ -1,5 +1,5 @@
 {% extends "classplanner/base.html" %}
-{% block title %}<title>Estudiantes | Notas | ClassPlanner</title>{% endblock %}
+{% block title %}<title>Horarios Históricos | Detalles {{ horario.plan_de_estudio_id.curso_id }} ({{ horario.anio_planificacion }}) | ClassPlanner</title>{% endblock %}
 {% block content %}
 
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
@@ -47,24 +47,6 @@
         </div>
 
         <!-- RESUMEN -->
-        <div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="rounded-lg border border-blue-300 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950/30">
-                <p class="text-sm font-semibold text-[#234FA8] dark:text-blue-400">Profesor jefe</p>
-                <p class="mt-1 text-2xl font-bold text-[#234FA8] dark:text-blue-400">
-                    {{ curso.usuario_id }}
-                </p>
-                <p class="mt-1 text-xs text-slate-400">
-                    {{ curso.usuario_id.rut }}
-                </p>
-            </div>
-
-            <div class="rounded-lg border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-[#141826]">
-                <p class="text-sm text-slate-500 dark:text-[#a8b2d2]">Entre xx asignaturas</p> <!--asignaturas totales-->
-                    <p class="mt-1 text-2xl font-bold text-slate-800 dark:text-white">xx</p> <!--profesores jefes totales-->
-                    <p class="mt-1 text-xs text-slate-400">Profesores totales</p>
-            </div>
-        </div>
-        
         <section id="vista-horario">
             {% include "classplanner/horarios/horariohistoricodetalle-horario.html" %}
         </section>

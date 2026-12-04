@@ -27,7 +27,7 @@ from reportlab.platypus import (
     TableStyle as PDFTableStyle,
 )
 
-from classplanner.models import Bloque, BloqueDeClase, Asignatura
+from classplanner.models import Bloque, BloqueNoLectivo, Asignatura
 from core.middleware import constants
 from django.contrib import messages
 from django.shortcuts import redirect
@@ -81,13 +81,18 @@ def _format_hora(hora):
     return hora.strftime('%H:%M')
 
 
-def _build_jornada_table_data(jornada, bloques, clases):
+def _build_jornada_table_data(jornada, bloques, clases, no_lectivos=()):
     clases_jornada = [
         clase
         for clase in clases
         if _clasificar_jornada(clase.bloque_id.hora_inicio) == jornada
     ]
-    if not clases_jornada:
+    no_lectivos_jornada = [
+        no_lectivo
+        for no_lectivo in no_lectivos
+        if _clasificar_jornada(no_lectivo.bloque_id.hora_inicio) == jornada
+    ]
+    if not clases_jornada and not no_lectivos_jornada:
         return None
 
     bloques_unicos = {}
@@ -97,6 +102,12 @@ def _build_jornada_table_data(jornada, bloques, clases):
                 (bloque.hora_inicio, bloque.hora_termino),
                 bloque,
             )
+    for no_lectivo in no_lectivos_jornada:
+        bloque = no_lectivo.bloque_id
+        bloques_unicos.setdefault(
+            (bloque.hora_inicio, bloque.hora_termino),
+            bloque,
+        )
     for clase in clases_jornada:
         bloque = clase.bloque_id
         bloques_unicos.setdefault(
@@ -118,6 +129,12 @@ def _build_jornada_table_data(jornada, bloques, clases):
         )
         clases_por_casilla.setdefault(clave, []).append(clase)
 
+    no_lectivos_por_casilla = {}
+    for no_lectivo in no_lectivos_jornada:
+        bloque = no_lectivo.bloque_id
+        clave = (bloque.dia, bloque.hora_inicio, bloque.hora_termino)
+        no_lectivos_por_casilla.setdefault(clave, []).append(no_lectivo)
+
     encabezado = [dict(JORNADAS)[jornada]] + [nombre for _, nombre in DIAS]
     filas = [encabezado]
     for numero, bloque in enumerate(bloques_ordenados, start=1):
@@ -133,11 +150,17 @@ def _build_jornada_table_data(jornada, bloques, clases):
         for codigo_dia, _ in DIAS:
             clave = (codigo_dia, bloque.hora_inicio, bloque.hora_termino)
             clases_casilla = clases_por_casilla.get(clave, [])
+            no_lectivos_casilla = no_lectivos_por_casilla.get(clave, [])
+            contenidos = [
+                f'{clase.asignatura_id.ident}\n{clase.curso_id}'
+                for clase in clases_casilla
+            ]
+            contenidos.extend(
+                f'{no_lectivo.tipo_hora}\n{no_lectivo.get_tipo_hora_display()}'
+                for no_lectivo in no_lectivos_casilla
+            )
             fila.append(
-                '\n'.join(
-                    f'{clase.asignatura_id.ident}\n{clase.curso_id}'
-                    for clase in clases_casilla
-                )
+                '\n'.join(contenidos)
             )
         filas.append(fila)
     return filas
@@ -152,8 +175,15 @@ def _paragraph(value, style):
     return Paragraph(text, style)
 
 
-def _crear_tabla_jornada(jornada, bloques, clases, ancho, estilos):
-    datos = _build_jornada_table_data(jornada, bloques, clases)
+def _crear_tabla_jornada(
+    jornada,
+    bloques,
+    clases,
+    ancho,
+    estilos,
+    no_lectivos=(),
+):
+    datos = _build_jornada_table_data(jornada, bloques, clases, no_lectivos)
     if datos is None:
         return None
 
@@ -240,13 +270,17 @@ def _crear_tabla_resumen(filas, ancho, estilos):
     return tabla
 
 
-def _crear_pagina_docente(carga, clases, bloques, ancho):
+def _crear_pagina_docente(carga, clases, bloques, ancho, no_lectivos=()):
     docente = carga.usuario_id
     anio = carga.anio_planificacion
     jornadas_presentes = {
         _clasificar_jornada(clase.bloque_id.hora_inicio)
         for clase in clases
     }
+    jornadas_presentes.update(
+        _clasificar_jornada(no_lectivo.bloque_id.hora_inicio)
+        for no_lectivo in no_lectivos
+    )
     jornadas_texto = ' + '.join(
         codigo for codigo, _ in JORNADAS if codigo in jornadas_presentes
     ) or '—'
@@ -373,6 +407,7 @@ def _crear_pagina_docente(carga, clases, bloques, ancho):
             clases,
             ancho,
             estilos,
+            no_lectivos,
         )
         if tabla_jornada is not None:
             historia.extend([tabla_jornada, Spacer(1, 18)])
@@ -390,7 +425,12 @@ def _clases_para_carga(carga, bloques):
 
 # ----------------------------------- # CARGAS HORARIAS
 
-def exportar_cargas(cargas: QuerySet, bloques: QuerySet):
+def exportar_cargas(
+    cargas: QuerySet,
+    bloques: QuerySet,
+    guardar_en_media: bool = True,
+    no_lectivos=None,
+):
     cargas_exportadas = list(
         cargas.select_related('usuario_id').order_by(
             'anio_planificacion',
@@ -416,6 +456,11 @@ def exportar_cargas(cargas: QuerySet, bloques: QuerySet):
         )
     )
     bloques_disponibles = list(_cargar_bloques())
+    no_lectivos_exportados = (
+        list(no_lectivos.select_related('carga_horaria_id', 'bloque_id'))
+        if no_lectivos is not None
+        else []
+    )
 
     pdf_buffer = BytesIO()
     document = SimpleDocTemplate(
@@ -434,17 +479,22 @@ def exportar_cargas(cargas: QuerySet, bloques: QuerySet):
         if indice:
             historia.append(PageBreak())
         clases_docente = _clases_para_carga(carga, bloques_exportados)
+        no_lectivos_docente = [
+            no_lectivo
+            for no_lectivo in no_lectivos_exportados
+            if no_lectivo.carga_horaria_id_id == carga.pk
+        ]
         historia.extend(
             _crear_pagina_docente(
                 carga,
                 clases_docente,
                 bloques_disponibles,
                 ancho_disponible,
+                no_lectivos_docente,
             )
         )
 
     document.build(historia)
-    response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
     anios = sorted(
         {
             str(carga.anio_planificacion)
@@ -452,10 +502,67 @@ def exportar_cargas(cargas: QuerySet, bloques: QuerySet):
             if carga.anio_planificacion is not None
         }
     )
+
+# Para tener exportaciones históricas por docente
+#    docente = sorted(
+#        {
+#            '_'+str(carga.usuario_id)
+#            for carga in cargas_exportadas
+#            if len(cargas_exportadas) == 1
+#        }
+#    ) or ''
+
     anio_archivo = '-'.join(anios) or 'sin-anio'
+
+    nombre_archivo = f'CargaHoraria_{anio_archivo}.pdf'
+    contenido_pdf = pdf_buffer.getvalue()
+    if guardar_en_media:
+        directorio_exportaciones = Path(settings.MEDIA_ROOT) / 'cargas'
+        directorio_exportaciones.mkdir(parents=True, exist_ok=True)
+        (directorio_exportaciones / nombre_archivo).write_bytes(contenido_pdf)
+
+    response = HttpResponse(contenido_pdf, content_type='application/pdf')
     response['Content-Disposition'] = (
         f'attachment; filename=CargaHoraria_{anio_archivo}.pdf'
     )
+    return response
+
+def DescargaCargasHistoricas(filenames, request):
+    filenames = list(dict.fromkeys(filenames))
+    filenames = [
+        filename for filename in filenames if filename != 'exportar_todo_historico'
+    ]
+    if not filenames:
+        messages.error(request, 'No existen cargas horarias para descargar o asegúrese de haber seleccionado por lo menos una carga')
+        return redirect('cargashistorica')
+
+    directorio_exportaciones = (Path(settings.MEDIA_ROOT) / 'cargas').resolve()
+    archivo_zip = BytesIO()
+    with ZipFile(archivo_zip, 'w', compression=ZIP_DEFLATED) as zip_file:
+        for filename in filenames:
+            nombre = Path(filename)
+            if (
+                nombre.name != filename
+                or '/' in filename
+                or '\\' in filename
+                or nombre.suffix.lower() != '.pdf'
+            ):
+                raise Http404
+
+            ruta_pdf = (directorio_exportaciones / nombre).resolve()
+            if (
+                directorio_exportaciones not in ruta_pdf.parents
+                or not ruta_pdf.is_file()
+            ):
+                raise Http404
+
+            zip_file.write(ruta_pdf, arcname=nombre.name)
+
+    response = HttpResponse(
+        archivo_zip.getvalue(),
+        content_type='application/zip',
+    )
+    response['Content-Disposition'] = 'attachment; filename=CargasHistoricas.zip'
     return response
 
 # ----------------------------------- # HORARIOS
@@ -943,9 +1050,6 @@ def DescargaHorariosHistoricos(filenames, request):
         filename for filename in filenames if filename != 'exportar_todo'
     ]
     if not filenames:
-        # raise BadRequest(
-        #     'No existen horarios para descargar, asegúrese de haber seleccionado por lo menos un horario'
-        # )
         messages.error(request, 'No existen horarios para descargar o asegúrese de haber seleccionado por lo menos un horario')
         return redirect('horarioshistorico')
 

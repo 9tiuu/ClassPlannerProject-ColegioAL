@@ -104,6 +104,10 @@ urlpatterns = [
     path('cargashorariascreate/', views.CreateCargaHoraria, name='cargashorariascreate'),
     path('cargashorariasupdate/<int:pk>/', views.UpdateCargaHoraria, name='cargashorariasupdate'),
     path('cargashorariasexport/', views.ExportarCargaHoraria, name='cargashorariasexport'),
+    path('cargashistorica/', views.ListCargasHistoricas, name='cargashistorica'),
+    path('cargashistorica/preview/<str:filename>/', views.PrevisualizarCarga, name='cargapdfpreview'),
+    path('cargashistorica/download-selected/', views.DescargarCargasHistoricas, name='cargashistoricaszip'),
+    path('cargashistorica/download/<str:filename>/', views.DescargarCargaHoraria, name='cargapdfdownload'),
 
     # BLOQUES NO LECTIVOS
     path('cargashorarias/<int:pk>/horasnolectivas/', views.UpdateHorasNoLectivas, name='cargashorariasnolectivas'),

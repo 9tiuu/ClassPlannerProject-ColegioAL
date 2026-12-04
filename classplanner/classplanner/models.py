@@ -80,8 +80,8 @@ class Asignatura(models.Model):
         }
         )
     descripcion = models.TextField()
-    nombres_asignatura_id = models.ForeignKey(
-        NombresAsignatura, on_delete=models.RESTRICT,unique=True,
+    nombres_asignatura_id = models.OneToOneField(
+        NombresAsignatura, on_delete=models.RESTRICT,
         error_messages = {
             'unique': 'Ya existe una asignatura con este nombre.'
         }
@@ -115,7 +115,7 @@ class Usuario(AbstractUser):
     rol = models.ForeignKey(Rol, on_delete=models.RESTRICT, null=True)
     avatar = models.ImageField(upload_to='avatars', blank=True, null=True)
     passwd_changed = models.BooleanField(default=False, blank=True)
-    asignatura_id = models.ManyToManyField(Asignatura, blank=True, null=True)
+    asignatura_id = models.ManyToManyField(Asignatura, blank=True)
     # abstractuser tiene campo is_active
 
     def delete(self, *args, **kwargs):
@@ -145,7 +145,7 @@ class Curso(models.Model):
     letra = models.CharField(max_length=1)
     horas_plan_total = models.FloatField()
     usuario_id = models.ForeignKey(Usuario, on_delete=models.RESTRICT)
-    created_at = models.DateField(auto_now_add=True)
+    anio_planificacion = models.ForeignKey(AnioPlanificacion, on_delete=models.RESTRICT)
     
     def __str__(self) -> str:
         return f'{self.nivel} "{self.letra}"'
@@ -213,7 +213,7 @@ class PlanDeEstudio(models.Model):
         return f'{self.curso_id}: {self.hrs_asignatura}hrs. {self.asignatura_id}'
 
 class CargaHoraria(models.Model):
-    usuario_id = models.OneToOneField(Usuario, on_delete=models.CASCADE)
+    usuario_id = models.ForeignKey(Usuario, on_delete=models.CASCADE)
     hrs_contrato = models.FloatField()
     hrs_aula = models.FloatField(null=True, blank=True)
     hrs_cd = models.FloatField(null=True, blank=True)

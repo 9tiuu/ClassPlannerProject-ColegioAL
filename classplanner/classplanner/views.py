@@ -1,3 +1,5 @@
+import logging
+
 from django.forms import ValidationError
 from django.http import request, FileResponse, Http404, HttpResponse
 from django.core.exceptions import PermissionDenied, BadRequest
@@ -48,6 +50,7 @@ from .static.classplanner.py.exportar_planes import exportar_planes
 from .static.classplanner.py.exportar_notas import _exportar_notas_pdf
 from .static.classplanner.py.exportar_cargas_horarios import (
     DescargaHorariosHistoricos,
+    DescargaCargasHistoricas,
     exportar_cargas,
     exportar_horarios,
 )
@@ -645,6 +648,9 @@ class UpdateUsuario(UpdateView):
         elif self.request.user.rol.name == 'Director':
             raise PermissionDenied('No tiene permisos suficientes para editar este usuario')
 
+    def form_invalid(self, form):
+        logging.error("UpdateUsuario form invalid: %s", form.errors)
+        return super().form_invalid(form)
     def form_valid(self, form):
         username = form.cleaned_data.get('username')
         if not re.match(r'^[A-Za-záéíóúÁÉÍÓÚ\s]+$', username):
@@ -1060,22 +1066,92 @@ def ActivateAreasPlanesDiferenciales(request, pk):
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
 def AscenderJefaturas(request):
-    queryset = Curso.objects.all()
-    orden_nivel = Case(
-        *[
-            When(nivel=nivel, then=posicion)
-            for posicion, nivel in enumerate(Curso.Nivel.values)
-        ],
-        output_field=IntegerField(),
-    )
-    cursos = queryset.order_by(orden_nivel)
+    periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+    if periodo_actual is None:
+        messages.error(request, 'No existe un período de planificación para ascender cursos.')
+        return redirect('cursos')
 
-    jefaturas_bef = list(cursos.values_list('usuario_id',flat=True))
-    jefaturas_bef = jefaturas_bef[-1:] + jefaturas_bef[:-1]
-    for u_id, c_id in zip(jefaturas_bef, list(cursos.values_list('id', flat=True))):
-        Curso.objects.filter(id=c_id).update(usuario_id=u_id)
+    periodo_origen_id = (
+        Curso.objects
+        .filter(anio_planificacion__anio__lt=periodo_actual.anio)
+        .order_by('-anio_planificacion__anio')
+        .values_list('anio_planificacion_id', flat=True)
+        .first()
+    )
+    if periodo_origen_id is None:
+        messages.error(request, 'No hay cursos de un período anterior para ascender.')
+        return redirect('cursos')
+
+    cursos_origen = list(
+        Curso.objects
+        .filter(anio_planificacion_id=periodo_origen_id)
+        .order_by('pk')
+    )
+    if not cursos_origen:
+        messages.error(request, 'No hay cursos en el período origen para ascender.')
+        return redirect('cursos')
+
+    niveles = list(Curso.Nivel.values)
+    posicion_nivel = {nivel: posicion for posicion, nivel in enumerate(niveles)}
+    horas_por_nivel = {}
+    for curso in cursos_origen:
+        horas_por_nivel.setdefault(curso.nivel, curso.horas_plan_total)
+
+    cursos_periodo_actual = set(
+        Curso.objects
+        .filter(anio_planificacion_id=periodo_actual.pk)
+        .values_list('nivel', 'letra')
+    )
+    cursos_nuevos = []
+    cursos_omitidos = 0
+    for curso in cursos_origen:
+        posicion = posicion_nivel.get(curso.nivel)
+        if posicion is None:
+            messages.error(
+                request,
+                f'El curso {curso.pk} tiene un nivel no válido para ascender.',
+            )
+            return redirect('cursos')
+
+        nivel_siguiente = niveles[(posicion + 1) % len(niveles)]
+        clave_destino = (nivel_siguiente, curso.letra)
+        if clave_destino in cursos_periodo_actual:
+            cursos_omitidos += 1
+            continue
+
+        if nivel_siguiente not in horas_por_nivel:
+            messages.error(
+                request,
+                f'No hay cursos del nivel {nivel_siguiente} en el período origen '
+                'para determinar sus horas. Cree el curso primero.',
+            )
+            return redirect('cursos')
+
+        cursos_nuevos.append(Curso(
+            nivel=nivel_siguiente,
+            letra=curso.letra,
+            horas_plan_total=horas_por_nivel[nivel_siguiente],
+            usuario_id_id=curso.usuario_id_id,
+            anio_planificacion_id=periodo_actual.pk,
+        ))
+        cursos_periodo_actual.add(clave_destino)
+
+    if not cursos_nuevos:
+        messages.info(
+            request,
+            'Ya ascendió jefaturas en este periodo, si desea hacer modificaciones puntuales, edite las jefaturas por curso.',
+        )
+        return redirect('cursos')
+
+    with transaction.atomic():
+        Curso.objects.bulk_create(cursos_nuevos)
 
     messages.success(request, '¡Jefaturas cambiadas con éxito!')
+    if cursos_omitidos:
+        messages.info(
+            request,
+            f'Se omitieron {cursos_omitidos} cursos que ya existían en el período actual.',
+        )
     return redirect('cursos')
 
 @method_decorator(login_required, name='dispatch')
@@ -1101,7 +1177,8 @@ class ListCursos(ListView):
             ],
             output_field=IntegerField(),
         )
-        return queryset.order_by(orden_nivel).filter(created_at__year=timezone.now().year)
+        print(AnioPlanificacion.objects.order_by('-anio').first())
+        return queryset.filter(anio_planificacion=AnioPlanificacion.objects.order_by('-anio').first()).order_by(orden_nivel)
 
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root', 'Administrador', 'Director'), name='dispatch')
@@ -1147,6 +1224,7 @@ class CreateCurso(CreateView):
             return self.form_invalid(form)
         
         form.instance.letra = letra
+        form.instance.anio_planificacion_id = AnioPlanificacion.objects.order_by('-anio').first().pk
         messages.success(self.request, '¡Curso agregado con éxito!')
         return super().form_valid(form)
 
@@ -1158,6 +1236,12 @@ class UpdateCurso(UpdateView):
     template_name = 'classplanner/cursos/cursoupdate.html'
     success_url = reverse_lazy('cursos')
     context_object_name = 'curso'
+
+    def get_queryset(self):
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        if periodo_actual is None:
+            return Curso.objects.none()
+        return Curso.objects.filter(anio_planificacion=periodo_actual)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -1166,7 +1250,8 @@ class UpdateCurso(UpdateView):
             rol__name__iexact='docente',
             is_active=True
         )
-        cursos_otros = Curso.objects.all()
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        cursos_otros = Curso.objects.filter(anio_planificacion=periodo_actual)
         
         docentes_asignados = cursos_otros.values_list(
             'usuario_id', flat=True
@@ -1188,9 +1273,14 @@ class UpdateCurso(UpdateView):
 
     def form_valid(self, form):
         # Validar que no exista otro curso con el mismo nivel y letra
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
         nivel = form.cleaned_data.get('nivel')
         letra = form.cleaned_data.get('letra')
-        if Curso.objects.filter(nivel=nivel, letra=letra).exclude(pk=self.object.pk).exists():
+        if Curso.objects.filter(
+            anio_planificacion=periodo_actual,
+            nivel=nivel,
+            letra=letra,
+        ).exclude(pk=self.object.pk).exists():
             form.add_error('letra', 'El curso que intenta agregar ya existe.')
             return self.form_invalid(form)
         
@@ -1198,12 +1288,16 @@ class UpdateCurso(UpdateView):
         usuario_id = form.cleaned_data.get('usuario_id')
         with transaction.atomic():
             curso_actual = Curso.objects.select_for_update().get(
-                pk=self.object.pk
+                pk=self.object.pk,
+                anio_planificacion=periodo_actual,
             )
             if usuario_id and usuario_id.pk != curso_actual.usuario_id_id:
                 cursos_docente_seleccionado = list(
                     Curso.objects.select_for_update()
-                    .filter(usuario_id=usuario_id)
+                    .filter(
+                        usuario_id=usuario_id,
+                        anio_planificacion=periodo_actual,
+                    )
                     .exclude(pk=curso_actual.pk)
                 )
                 if len(cursos_docente_seleccionado) > 1:
@@ -1214,7 +1308,8 @@ class UpdateCurso(UpdateView):
                     return self.form_invalid(form)
                 if cursos_docente_seleccionado:
                     if Curso.objects.filter(
-                        usuario_id=curso_actual.usuario_id_id
+                        usuario_id=curso_actual.usuario_id_id,
+                        anio_planificacion=periodo_actual,
                     ).exclude(pk=curso_actual.pk).exists():
                         form.add_error(
                             'usuario_id',
@@ -1304,7 +1399,8 @@ class DeleteAula(DeleteView):
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
 def AscenderEstudiantes(request):
-    queryset = Curso.objects.all()
+    periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+    queryset = Curso.objects.filter(anio_planificacion=periodo_actual)
     estudiantes = Estudiante.objects.all()
     orden_nivel = Case(
         *[
@@ -1319,16 +1415,20 @@ def AscenderEstudiantes(request):
     ).values_list('id', 'nivel', 'letra'):
         cursos_por_nivel.setdefault(nivel, []).append((curso_id, letra))
 
-    niveles = list(cursos_por_nivel)
+    niveles = list(Curso.Nivel.values)
     nivel_siguiente = {
         niveles[i]: niveles[i + 1]
         for i in range(len(niveles) - 1)
     }
+    niveles_destino_faltantes = set()
     with transaction.atomic():
         for estudiante in estudiantes.select_related('curso_id'):
             next_nivel = nivel_siguiente.get(estudiante.curso_id.nivel)
             if next_nivel:
-                cursos_destino = cursos_por_nivel[next_nivel]
+                cursos_destino = cursos_por_nivel.get(next_nivel)
+                if not cursos_destino:
+                    niveles_destino_faltantes.add(next_nivel)
+                    continue
                 next_curso_id = next(
                     (
                         curso_id
@@ -1343,6 +1443,15 @@ def AscenderEstudiantes(request):
                 ).update(curso_id_id=next_curso_id, promedio=0)
 
     messages.success(request, '¡Cursos de estudiantes cambiados con éxito!')
+    if niveles_destino_faltantes:
+        niveles_faltantes = ', '.join(
+            nivel for nivel in niveles if nivel in niveles_destino_faltantes
+        )
+        messages.warning(
+            request,
+            'No se realizaron cambios a algunos estudiantes porque faltan '
+            f'los cursos destino {niveles_faltantes} en el período actual.',
+        )
     return redirect('estudiantes')
 
 @method_decorator(login_required, name='dispatch')
@@ -1878,15 +1987,15 @@ def ExportarPlanes(request, export):
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 def ListPlanDeEstudio(request):
-    cursosModel = Curso.objects.all()
+    periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+    cursosModel = Curso.objects.filter(anio_planificacion=periodo_actual)
     plandeestudio = PlanDeEstudio.objects.all()
 
     cursos = []
     planes = {}
     for p in plandeestudio.values_list('curso_id', flat=True).distinct():
-        if p == cursosModel.filter(id=p).first().id:
-            c = int(cursosModel.filter(id=p).first().id)
-            cursos.append(c)
+        if cursosModel.filter(id=p).exists():
+            cursos.append(int(p))
 
     cursos_ordenados = list(
         cursosModel.filter(id__in=cursos).order_by('nivel').values_list('id', 'nivel')
@@ -1959,7 +2068,7 @@ def CreatePlanDeEstudioForm(request): # hacer validacion hrs plan curso >= total
             )
         else:
             #print("campos completos")
-            curso_repetido = int(curso_id) in curso_ids[:-1] # probar con mas de 1 form
+            curso_repetido = int(curso_id) in curso_ids[:-1]
             curso_ids_validos = [curso_id for curso_id in curso_ids if isinstance(curso_id, int)]
             cursos_existentes = set(
                 Curso.objects.filter(pk__in=curso_ids_validos).values_list('pk', flat=True)
@@ -1973,7 +2082,6 @@ def CreatePlanDeEstudioForm(request): # hacer validacion hrs plan curso >= total
                     'hrs_asignatura': hrs,
                     'asignatura_id': asignatura_id,
                 }) 
-                
 
                 if not curso_ids_validos or curso_repetido or cursos_invalidos:
                     if curso_repetido:
@@ -1997,6 +2105,26 @@ def CreatePlanDeEstudioForm(request): # hacer validacion hrs plan curso >= total
                     break
             else:
                 with transaction.atomic():
+                    curso = Curso.objects.select_for_update().filter(
+                        pk=curso_id,
+                    ).first()
+                    if curso is None:
+                        form.add_error(None, 'Uno de los cursos ingresados no es válido')
+                        return render(
+                            request,
+                            'classplanner/plandeestudio/plandeestudioformerror.html',
+                            {'form': form},
+                        )
+                    if PlanDeEstudio.objects.filter(curso_id=curso).exists():
+                        form.add_error(
+                            None,
+                            'No puede crear 2 planes de estudio para un mismo curso',
+                        )
+                        return render(
+                            request,
+                            'classplanner/plandeestudio/plandeestudioformerror.html',
+                            {'form': form},
+                        )
                     PlanDeEstudio.objects.bulk_create(
                         [PlanDeEstudio(**plan) for plan in planes]
                     )
@@ -2191,8 +2319,112 @@ class ListCargaHoraria(ListView):
     template_name = 'classplanner/cargahoraria/cargahorarialist.html'
     context_object_name = 'cargahoraria'
 
+    def get_queryset(self):
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first().anio
+        queryset = CargaHoraria.objects.filter(anio_planificacion=periodo_actual)
+        return queryset
+
 DIAS_CODIGO = {1: 'L', 2: 'M', 3: 'X', 4: 'J', 5: 'V'}
 PATRON_CASILLA = re.compile(r'^asignatura_(JM|JT)_(\d+)_(\d+)$')
+
+@login_required
+def ListCargasHistoricas(request):
+    fecha_desde = request.GET.get('fecha_desde', '')
+    fecha_hasta = request.GET.get('fecha_hasta', '')
+    try:
+        anio_desde = int(fecha_desde) if fecha_desde else None
+    except ValueError:
+        anio_desde = None
+    try:
+        anio_hasta = int(fecha_hasta) if fecha_hasta else None
+    except ValueError:
+        anio_hasta = None
+
+    p = Path(settings.MEDIA_ROOT) / 'cargas'
+    anios = []
+    exportados = {}
+    if p.is_dir():
+        for archivo in p.iterdir():
+            if (
+                not archivo.is_file()
+                or not archivo.name.startswith('CargaHoraria_')
+                or archivo.suffix.lower() != '.pdf'
+            ):
+                continue
+            try:
+                anio = int(
+                    archivo.stem.removeprefix('CargaHoraria_')
+                )
+                print(anio)
+            except ValueError:
+                print('valueerror')
+                continue
+
+            anios.append(anio)
+            if anio_desde is not None and anio < anio_desde:
+                continue
+            if anio_hasta is not None and anio > anio_hasta:
+                continue
+
+            exportados[archivo.name] = ['',anio]
+
+    return render(request, 'classplanner/cargahoraria/cargahorariahistorica.html', {
+        'exportados': exportados,
+        'ult_anio': max(anios)+1 if anios else '',
+        'fecha_desde': fecha_desde,
+        'fecha_hasta': fecha_hasta,
+    })
+
+@login_required
+def PrevisualizarCarga(request, filename):
+    nombre = Path(filename)
+    if (
+        nombre.name != filename
+        or '/' in filename
+        or '\\' in filename
+        or nombre.suffix.lower() != '.pdf'
+    ):
+        raise Http404
+
+    directorio_exportaciones = (Path(settings.MEDIA_ROOT) / 'cargas').resolve()
+    ruta_pdf = (directorio_exportaciones / nombre).resolve()
+    if directorio_exportaciones not in ruta_pdf.parents or not ruta_pdf.is_file():
+        raise Http404
+
+    return FileResponse(
+        ruta_pdf.open('rb'),
+        content_type='application/pdf',
+        as_attachment=False,
+        filename=nombre.name,
+    )
+
+@login_required
+@require_POST
+def DescargarCargasHistoricas(request):
+    return DescargaCargasHistoricas(request.POST.getlist('export_checkbox'), request)
+
+@login_required
+def DescargarCargaHoraria(request, filename):
+    nombre = Path(filename)
+    if (
+        nombre.name != filename
+        or '/' in filename
+        or '\\' in filename
+        or nombre.suffix.lower() != '.pdf'
+    ):
+        raise Http404
+
+    directorio_exportaciones = (Path(settings.MEDIA_ROOT) / 'cargas').resolve()
+    ruta_pdf = (directorio_exportaciones / nombre).resolve()
+    if directorio_exportaciones not in ruta_pdf.parents or not ruta_pdf.is_file():
+        raise Http404
+
+    return FileResponse(
+        ruta_pdf.open('rb'),
+        content_type='application/pdf',
+        as_attachment=True,
+        filename=nombre.name,
+    )
 
 def a_int(valor):
     try:
@@ -2245,7 +2477,7 @@ def CreateCargaHoraria(request): # Pendiente: distribucion de horas no lectivas
         if valor == '' or anio is None or not (1000 <= anio <= 9999):
             errores['anio'].append('Ingrese un año válido de 4 dígitos (por ejemplo 2026).')
             anio = None
-        elif anio <= 2026:
+        elif anio <= datetime.today().year:
             errores['anio'].append('No puede crear una carga horaria para años anteriores.')
             anio = None
 
@@ -2369,7 +2601,7 @@ def UpdateCargaHoraria(request, pk):
     })
 
 @login_required
-@roles_required('root', 'Administrador', 'Director')
+@roles_required('root', 'Administrador', 'Director', 'Docente')
 def ExportarCargaHoraria(request):
     if request.method != 'POST':
         raise BadRequest('Solicitud de exportación inválida')
@@ -2381,15 +2613,30 @@ def ExportarCargaHoraria(request):
         'usuario_id__name',
         'usuario_id__last_name',
     )
-    if 'exportar_todo' not in cargas_seleccionadas:
+    exportar_solo_mi_carga = 'exportar_mi_carga' in cargas_seleccionadas
+    if exportar_solo_mi_carga:
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        if periodo_actual is None:
+            cargas = cargas.none()
+        else:
+            cargas = cargas.filter(
+                usuario_id=request.user,
+                anio_planificacion=periodo_actual.anio,
+            )
+    elif 'exportar_todo' not in cargas_seleccionadas:
         if not cargas_seleccionadas:
-            # raise BadRequest('Seleccione cargas horarias válidas para exportar')
             messages.error(request, 'Seleccione cargas horarias válidas para exportar')
             return redirect('cargashorarias')
         cargas = cargas.filter(pk__in=cargas_seleccionadas)
+    elif 'exportar_todo_historico' not in cargas_seleccionadas:    
+        cargas = cargas.filter(anio_planificacion=AnioPlanificacion.objects.order_by('-anio').first().anio)
+    elif 'exportar_mi_carga' not in cargas_seleccionadas:
+        cargas = cargas.filter(pk=request.user.pk, anio_planificacion=AnioPlanificacion.objects.order_by('-anio').first().anio)
 
     if not cargas.exists():
-        # raise BadRequest('Seleccione cargas horarias válidas para exportar')
+        if exportar_solo_mi_carga:
+            messages.error(request, 'No existe una carga horaria para el período actual.')
+            return redirect('home')
         messages.error(request, 'Seleccione cargas horarias válidas para exportar')
         return redirect('cargashorarias')
 
@@ -2413,7 +2660,19 @@ def ExportarCargaHoraria(request):
             'asignatura_id__ident',
         )
     )
-    return exportar_cargas(cargas, bloques)
+    no_lectivos = (
+        BloqueNoLectivo.objects
+        .filter(carga_horaria_id__in=cargas)
+        .select_related('carga_horaria_id', 'bloque_id')
+    )
+    if exportar_solo_mi_carga:
+        return exportar_cargas(
+            cargas,
+            bloques,
+            guardar_en_media=False,
+            no_lectivos=no_lectivos,
+        )
+    return exportar_cargas(cargas, bloques, no_lectivos=no_lectivos)
 
 # ----------------------------------- # BLOQUES NO LECTIVOS
 
@@ -2660,9 +2919,6 @@ def DescargarHorariosHistoricos(request):
 
 @login_required
 def DescargarHorario(request, filename):
-    if request.method == 'POST':
-        print('DescargarHorario POST',filename)
-        
     nombre = Path(filename)
     if (
         nombre.name != filename
@@ -2696,12 +2952,14 @@ def estado_periodo(periodo):
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
 def VerDetallesHorario(request, curso, anio):
+    periodo = AnioPlanificacion.objects.filter(anio=anio).get()
     curso = get_object_or_404(
-        Curso, nivel=curso[:3], letra=curso[5],
+        Curso, nivel=curso[:3], letra=curso[5], anio_planificacion=periodo
     )
     bloques_por_jornada = obtener_bloques_por_jornada()
     jornadas = []
 
+    print(periodo, curso, curso.pk)
     horario = get_object_or_404(
         Horario,
         plan_de_estudio_id__curso_id=curso.pk,
@@ -2761,7 +3019,8 @@ def VerDetallesHorario(request, curso, anio):
 
 @login_required
 def ListHorarios(request):
-    horarios = Horario.objects.select_related('plan_de_estudio_id__curso_id')
+    periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+    horarios = Horario.objects.select_related('plan_de_estudio_id__curso_id').filter(plan_de_estudio_id__curso_id__anio_planificacion=periodo_actual)
 
     # Cursos que ya tienen horario
     ids_cursos = set(horarios.values_list('plan_de_estudio_id__curso_id', flat=True))
@@ -2884,7 +3143,8 @@ def restaurar_casillas(post):
     return restauradas
 
 def datos_para_horario(anio):
-    filas = PlanDeEstudio.objects.select_related('curso_id', 'asignatura_id')
+    periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+    filas = PlanDeEstudio.objects.select_related('curso_id', 'asignatura_id').filter(curso_id__anio_planificacion=periodo_actual)
     planes_data = {}
 
     for p in filas:

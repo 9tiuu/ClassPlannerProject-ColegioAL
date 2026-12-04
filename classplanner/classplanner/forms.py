@@ -215,9 +215,13 @@ class AulaCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
         otras_aulas = Aula.objects.exclude(pk=self.instance.pk)
         ocupados = Curso.objects.filter(aula__in=otras_aulas).values('pk')
-        self.fields['curso_id'].queryset = Curso.objects.exclude(pk__in=ocupados)
+        self.fields['curso_id'].queryset = Curso.objects.exclude(
+            pk__in=list(ocupados.values_list('pk', flat=True)) + list(periodos_anteriores.values_list('pk', flat=True))
+        )
 
     def clean_nombre(self):
         nombre = self.cleaned_data.get('nombre', '').strip()
@@ -261,9 +265,13 @@ class AulaUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
         otras_aulas = Aula.objects.exclude(pk=self.instance.pk)
         ocupados = Curso.objects.filter(aula__in=otras_aulas).values('pk')
-        self.fields['curso_id'].queryset = Curso.objects.exclude(pk__in=ocupados)
+        self.fields['curso_id'].queryset = Curso.objects.exclude(
+            pk__in=list(ocupados.values_list('pk', flat=True)) + list(periodos_anteriores.values_list('pk', flat=True))
+        )
 
     def clean_nombre(self):
         nombre = self.cleaned_data.get('nombre', '').strip()
@@ -307,6 +315,13 @@ class EstudiantesCreateForm(forms.ModelForm):
             'rut': forms.TextInput(attrs={'required': 'true'}),
             'curso_id': forms.Select(attrs={'required': 'true'}),
         }
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
+        self.fields['curso_id'].queryset = Curso.objects.exclude(
+            pk__in=list(periodos_anteriores.values_list('pk', flat=True))
+        )
 
 class EstudiantesUpdateForm(forms.ModelForm):
     class Meta:
@@ -324,6 +339,13 @@ class EstudiantesUpdateForm(forms.ModelForm):
             'apellido_p': forms.TextInput(attrs={'required': 'true'}),
             'curso_id': forms.Select(attrs={'required': 'true'}),
         }
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
+        self.fields['curso_id'].queryset = Curso.objects.exclude(
+            pk__in=list(periodos_anteriores.values_list('pk', flat=True))
+        )
 
 #PROMEDIOS
 MIN_NOTAS_PROMEDIO = 1
@@ -462,6 +484,12 @@ class PlanDeEstudioCreateForm(forms.ModelForm):
         self.fields['asignatura_id'].queryset = Asignatura.objects.filter(
             is_active=True
         )
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
+        otros_planes = PlanDeEstudio.objects.exclude(pk=self.instance.pk)
+        cursos_con_plan = otros_planes.values_list('curso_id', flat=True)
+        self.fields['curso_id'].queryset = Curso.objects.exclude(
+            pk__in=list(periodos_anteriores.values_list('pk', flat=True)) + list(cursos_con_plan))
 
 class PlanDeEstudioUpdateForm(forms.ModelForm):
     error_class = "bg-red-100 dark:bg-red-900 p-4 mb-4 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200"
@@ -482,6 +510,11 @@ class PlanDeEstudioUpdateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['asignatura_id'].queryset = Asignatura.objects.filter(
             is_active=True
+        )
+        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
+        self.fields['curso_id'].queryset = Curso.objects.exclude(
+            pk__in=list(periodos_anteriores.values_list('pk', flat=True))
         )
 
 class AsignaturasCreateForm(forms.ModelForm):
