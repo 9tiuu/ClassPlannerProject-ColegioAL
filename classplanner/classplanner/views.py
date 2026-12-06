@@ -65,6 +65,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.contrib.auth import update_session_auth_hash
 from django.template.loader import render_to_string
+from itertools import groupby
 
 # Create your views here.
 
@@ -115,7 +116,8 @@ def periodo_planificacion_required():
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            es_root = request.user.rol is not None and request.user.rol.name == 'root'
+            es_root = (request.user.is_authenticated and getattr(request.user.rol, 'name', None) == 'root')
+            
             if not es_root and not AnioPlanificacion.vigente():
                 raise PermissionDenied(
                     'No se puede acceder a esta página fuera del periodo de planificación'
@@ -175,7 +177,52 @@ def a_hora(valor):
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 def Planificacion(request):
-    return render(request, 'classplanner/periodoplanificacion/planificacion.html')
+    p_planificacion = AnioPlanificacion.objects.all().order_by('-anio')
+    bloques = Bloque.objects.all().order_by('hora_inicio', 'hora_termino', 'dia')
+
+    group_bloques = []
+
+    for b, group in groupby(bloques, key=lambda b: (b.hora_inicio, b.hora_termino)):
+        group_bloques.append({
+            'hora_inicio': b[0],
+            'hora_termino': b[1],
+            'dia': [bloque.dia for bloque in group],
+        })
+
+    objects = {
+        'p_planificacion': p_planificacion,
+        'bloques': group_bloques,
+    }
+
+    return render(request, 'classplanner/periodoplanificacion/planificacion.html', objects)
+
+class CreatePeriodo(CreateView):
+    model = AnioPlanificacion
+    form_class = AnioPlanificacionForm
+    template_name = 'classplanner/periodoplanificacion/periodocreate.html'
+    success_url = reverse_lazy('planificacion')
+
+class UpdatePeriodo(UpdateView):
+    model = AnioPlanificacion
+    form_class = AnioPlanificacionForm
+    template_name = 'classplanner/periodoplanificacion/periodoupdate.html'
+    success_url = reverse_lazy('planificacion')
+
+@login_required
+@roles_required('root', 'Administrador', 'Director')
+@require_POST
+def SeleccionarPlanificacion(request, pk):
+    periodo = get_object_or_404(AnioPlanificacion, pk=pk)
+    with transaction.atomic():
+        AnioPlanificacion.objects.filter(activo=True).update(activo=False)  # desactivar todos los periodos
+        AnioPlanificacion.objects.filter(pk=periodo.pk).update(activo=True) # activar el periodo seleccionado
+    return redirect('planificacion')
+
+@login_required
+@roles_required('root', 'Administrador', 'Director')
+def ActivarPlanificacion(request):
+    periodos = AnioPlanificacion.objects.all()
+    return render(request, 'classplanner/periodoplanificacion/activarplanificacion.html', {'periodos': periodos})
 
 @login_required
 @roles_required('root', 'Administrador', 'Director')

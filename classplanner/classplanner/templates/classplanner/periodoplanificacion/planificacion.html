@@ -4,68 +4,143 @@
 {% endblock %}
 {% block content %}
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
-    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Colegio</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Planificación</a></p>
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Sistema</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Planificación</a></p>
     <h2 class="mb-2 text-4xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Planificación</h2>
-    <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Define el periodo en que se puede planificar y los bloques horarios de la jornada.</p>
+    <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Defina el tiempo de planificación y los bloques para los horarios.</p>
 </div>
+
 {% with nav="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-[#a8b2d2] dark:hover:bg-[#1d2236] dark:hover:text-white" hora="h-10 w-full rounded-lg border-2 border-slate-300 bg-white px-3 text-sm text-slate-700 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-white dark:[color-scheme:dark]" %}
-<div class="mt-10 rounded-lg border border-slate-300 p-4 dark:border-slate-700">
-    <div class="grid items-stretch gap-6 xl:grid-cols-2">
-        <section id="seccion-periodo" class="flex h-full flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#141826]">
-            <div class="flex items-center gap-3 border-b border-slate-200 p-5 dark:border-slate-700">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-xl text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
-                    <i class="bi bi-calendar-range"></i>
+<div class="p-4 border-slate-300 dark:border-slate-700 min-h-[70vh] border-default border mt-10 rounded-lg">
+    <div class="grid gap-4 xl:grid-cols-2 grid-cols-1 min-h-[65vh]">
+        <section class="flex w-full md:max-h-[65vh] flex-col rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-[#141826]">
+            <div class="flex items-center gap-3 border-b border-slate-300 p-5 dark:border-slate-700">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600/20 text-xl text-violet-700 dark:text-violet-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-calendar-clock">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M10.5 21h-4.5a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v3" />
+                        <path d="M16 3v4" />
+                        <path d="M8 3v4" />
+                        <path d="M4 11h10" />
+                        <path d="M14 18a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                        <path d="M18 16.5v1.5l.5 .5" />
+                    </svg>
                 </div>
                 <div>
                     <h3 class="text-lg font-semibold text-[#234FA8] dark:text-blue-400">Periodo de planificación</h3>
-                    <p id="periodo-estado" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                    <p id="periodo-estado" class="text-xs text-slate-500 dark:text-slate-400">Tiempo activo para la planificación escolar.</p>
                 </div>
             </div>
-            <div class="flex-1 space-y-5 p-5">
-                <div class="grid grid-cols-2 gap-3">
-                    <button type="button" data-campo="inicio" class="rounded-xl border-2 p-3 text-left transition">
-                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Fecha de inicio</span>
+            <div class="flex flex-col space-y-4 p-5 w-full">
+                <div class="flex w-full">
+                    <div data-campo="inicio" class="rounded-lg w-full border p-3 text-left transition border-slate-300 dark:border-slate-700">
+                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-[#a8b2d2]">Perdiodo de planificación activo:</span>
                         <span id="texto-inicio" class="mt-1 block text-base font-bold text-slate-800 dark:text-white">Seleccionar</span>
-                    </button>
-                    <button type="button" data-campo="termino" class="rounded-xl border-2 p-3 text-left transition">
-                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Fecha de cierre</span>
-                        <span id="texto-termino" class="mt-1 block text-base font-bold text-slate-800 dark:text-white">Seleccionar</span>
-                    </button>
-                </div>
-                <div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
-                    <div class="mb-3 flex items-center justify-between">
-                        <div class="flex items-center">
-                            <button type="button" data-nav="-12" aria-label="Año anterior" class="{{ nav }}"><i class="bi bi-chevron-double-left"></i></button>
-                            <button type="button" data-nav="-1" aria-label="Mes anterior" class="{{ nav }}"><i class="bi bi-chevron-left"></i></button>
-                        </div>
-                        <p id="calendario-titulo" class="text-sm font-bold capitalize text-slate-700 dark:text-white"></p>
-                        <div class="flex items-center">
-                            <button type="button" data-nav="1" aria-label="Mes siguiente" class="{{ nav }}"><i class="bi bi-chevron-right"></i></button>
-                            <button type="button" data-nav="12" aria-label="Año siguiente" class="{{ nav }}"><i class="bi bi-chevron-double-right"></i></button>
-                        </div>
                     </div>
-                    <div class="mb-1 grid grid-cols-7 text-center text-[11px] font-semibold uppercase text-slate-400 dark:text-slate-500">
-                        <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
-                    </div>
-                    <div id="calendario-dias" class="grid grid-cols-7 gap-y-1"></div>
                 </div>
+                <div class="flex md:flex-row flex-col gap-2 w-full">
+                    <a href="{% url 'activarplanificacion' %}" class="flex w-full items-center gap-2 bg-sky-600 hover:bg-sky-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="w-full text-white font-semibold text-sm">Activar planificación</p>
+                    </a>
+                    <a href="{% url 'periodocreate' %}" class="flex w-full items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="w-full text-white font-semibold text-sm">+ Nueva planificación</p>
+                    </a>
+                </div>
+
+                {% if p_planificacion %}
+                <div class="relative max-h-[35vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-800 rounded-lg">
+                    <table id="data-table" class="w-full text-sm text-left rtl:text-right text-body">
+                        <thead name="search" class="sticky top-0 z-10 text-sm text-left text-slate-700 dark:text-white bg-slate-200 dark:bg-[#10141f] text-body bg-neutral-secondary-soft border-b rounded-base border-default dark:border-slate-800">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Año
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Estado
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Fecha de inicio
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Fecha de cierre
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Acción
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="dark:text-[#a8b2d2] text-slate-500">
+                            {% for p in p_planificacion %}
+                            <tr class="border-b border-default bg-white dark:bg-[#171c2b] dark:border-b-slate-800 hover:bg-slate-50 dark:hover:bg-[#1d2236]">
+                                <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                                    {{ p.anio }} 
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                                    {% if p.activo %}
+                                    <p class="text-emerald-600 dark:text-emerald-400 text-xs font-semibold bg-emerald-600/20 px-3 py-1 text-center w-auto rounded-full">
+                                        Activo
+                                    </p>
+                                    {% else %}
+                                    <p class="text-gray-600 dark:text-gray-400 text-xs font-semibold bg-gray-600/20 px-3 py-1 text-center w-auto rounded-full">
+                                        Inactivo
+                                    </p>
+                                    {% endif %}
+                                </td>
+                                <td class="px-6 py-4 text-xs whitespace-nowrap md:whitespace-normal">
+                                    {{ p.fecha_inicio }} 
+                                </td>
+                                <td class="px-6 py-4 text-xs whitespace-nowrap md:whitespace-normal">
+                                    {{ p.fecha_termino }}
+                                </td>
+                            
+                                <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal flex gap-2 ">                          
+                                    <a href="{% url 'periodoupdate' p.id %}" class="bg-sky-600 hover:bg-sky-700 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-edit">
+                                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                            <path d="M8 7a1 1 0 0 1 -1 1h-1a1 1 0 0 0 -1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1 -1v-1a1 1 0 0 1 2 0v1a3 3 0 0 1 -3 3h-9a3 3 0 0 1 -3 -3v-9a3 3 0 0 1 3 -3h1a1 1 0 0 1 1 1" />
+                                            <path d="M14.596 5.011l4.392 4.392l-6.28 6.303a1 1 0 0 1 -.708 .294h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 .294 -.708zm6.496 -2.103a3.097 3.097 0 0 1 .165 4.203l-.164 .18l-.693 .694l-4.387 -4.387l.695 -.69a3.1 3.1 0 0 1 4.384 0" />
+                                        </svg>
+                                    </a>
+                                    <a href="#" class="bg-red-500 hover:bg-red-600 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-trash">
+                                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                            <path d="M20 6a1 1 0 0 1 .117 1.993l-.117 .007h-.081l-.919 11a3 3 0 0 1 -2.824 2.995l-.176 .005h-8c-1.598 0 -2.904 -1.249 -2.992 -2.75l-.005 -.167l-.923 -11.083h-.08a1 1 0 0 1 -.117 -1.993l.117 -.007zm-10 4a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1" />
+                                            <path d="M14 2a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z" />
+                                        </svg>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="relative p-8 items-center justify-center flex flex-col min-h-[35vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-700 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-calendar-question dark:text-[#a8b2d2] text-slate-500">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                        <path d="M15 21h-9a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v4" />
+                        <path d="M16 3v4" />
+                        <path d="M8 3v4" />
+                        <path d="M4 11h16" />
+                        <path d="M19 22v.01" />
+                        <path d="M19 19a2.003 2.003 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483" />
+                    </svg>
+                    <p class="mt-3 md:text-xl font-semibold text-slate-600 dark:text-white uppercase text-center">No hay planificaciones por mostrar</p>
+                    <p class="mt-1 text-sm dark:text-[#a8b2d2] text-slate-500 text-center">No se encontraron tiempos registrados.</p>
+                </div>
+                {% endif %}
+                
                 <p id="periodo-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"></p>
-                <p id="periodo-sin-error" class="px-3 pt-2 text-xs font-semibold text-slate-700 dark:text-white">
-                    Verifique que el año a planificar sea correcto. Para cambiarlo, puede modificar la fecha de cierre.
-                </p>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-slate-700">
-                <span class="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">Año a planificar: <span id="periodo-anio-texto">—</span></span>
-                <div class="flex gap-2">
-                    <button type="button" id="restablecer-periodo" class="rounded-xl border-2 border-slate-300 px-5 py-2 text-sm font-semibold text-slate-500 transition hover:bg-gray-100 hover:text-slate-700 dark:border-slate-700 dark:text-[#a8b2d2] dark:hover:bg-[#1d2236] dark:hover:text-white">Restablecer</button>
-                    <button type="button" id="guardar-periodo" class="rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition enabled:hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Guardar</button>
-                </div>
             </div>
         </section>
-        <section class="flex h-full flex-col rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#141826]">
-            <div class="flex items-center gap-3 border-b border-slate-200 p-5 dark:border-slate-700">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-xl text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
-                    <i class="bi bi-clock-history"></i>
+        
+        <section class="flex w-full md:max-h-[65vh] flex-col rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-[#141826]">
+            <div class="flex items-center gap-3 border-b border-slate-300 p-5 dark:border-slate-700">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-600/20 text-xl text-sky-700 dark:text-sky-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-history-toggle">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M10 20.777a8.942 8.942 0 0 1 -2.48 -.969" /><path d="M14 3.223a9.003 9.003 0 0 1 0 17.554" />
+                        <path d="M4.579 17.093a8.961 8.961 0 0 1 -1.227 -2.592" /><path d="M3.124 10.5c.16 -.95 .468 -1.85 .9 -2.675l.169 -.305" />
+                        <path d="M6.907 4.579a8.954 8.954 0 0 1 3.093 -1.356" />
+                        <path d="M12 8v4l3 3" />
+                    </svg>
                 </div>
                 <div>
                     <h3 class="text-lg font-semibold text-[#234FA8] dark:text-blue-400">Bloques horarios</h3>
@@ -73,7 +148,7 @@
                 </div>
             </div>
             <div class="flex-1 space-y-4 p-5">
-                <ul id="bloques-lista" class="max-h-[28rem] divide-y divide-slate-200 overflow-auto rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700"></ul>
+                <ul id="bloques-lista" class="max-h-[42vh] divide-y divide-slate-200 overflow-auto rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700"></ul>
                 <p id="bloques-vacio" class="hidden rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-[#a8b2d2]">Aún no hay bloques registrados.</p>
                 <div class="flex items-end gap-2 rounded-xl bg-slate-50 p-3 dark:bg-[#10141f]">
                     <div class="flex-1">
@@ -90,47 +165,33 @@
                 </div>
                 <p id="bloques-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"></p>
             </div>
+            {% comment %} <div class="flex-1 space-y-4 p-5">
+                <div class="relative p-8 items-center justify-center flex flex-col min-h-[35vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-700 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-clock-question dark:text-[#a8b2d2] text-slate-500">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M20.975 11.33a9 9 0 1 0 -5.717 9.06" />
+                        <path d="M12 7v5l2 2" />
+                        <path d="M19 22v.01" />
+                        <path d="M19 19a2.003 2.003 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483" />
+                    </svg>
+                    <p class="mt-3 md:text-xl font-semibold text-slate-600 dark:text-white uppercase text-center">No hay bloques por mostrar</p>
+                    <p class="mt-1 text-sm dark:text-[#a8b2d2] text-slate-500 text-center">No se encontraron bloques registrados.</p>
+                </div>
+            </div> {% endcomment %}
         </section>
     </div>
 </div>
 {% endwith %}
 <script>
     (function () {
-        const URL_PERIODO = "{% url 'periodoplanificacion' %}";
         const URL_BLOQUES = "{% url 'bloqueshorarios' %}";
         const CSRF = "{{ csrf_token }}";
-        const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-        const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-        const TARJETA_ACTIVA = ['border-blue-600', 'bg-blue-50', 'dark:bg-blue-950/40'];
-        const TARJETA_INACTIVA = ['border-slate-200', 'dark:border-slate-700'];
         const CAMPO_HORA = 'h-9 w-28 rounded-lg border-2 border-slate-300 bg-white px-2 text-sm text-slate-700 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-white dark:[color-scheme:dark]';
-        const seccionPeriodo = document.getElementById('seccion-periodo');
-        const dias = document.getElementById('calendario-dias');
-        const titulo = document.getElementById('calendario-titulo');
-        const tarjetas = seccionPeriodo.querySelectorAll('[data-campo]');
-        const textos = {
-            inicio: document.getElementById('texto-inicio'),
-            termino: document.getElementById('texto-termino')
-        };
-        const anioTexto = document.getElementById('periodo-anio-texto');
-        const estado = document.getElementById('periodo-estado');
-        const error = document.getElementById('periodo-error');
-        const guardarBoton = document.getElementById('guardar-periodo');
         const listaBloques = document.getElementById('bloques-lista');
         const bloquesVacio = document.getElementById('bloques-vacio');
         const errorBloques = document.getElementById('bloques-error');
         const nuevoInicio = document.getElementById('nuevo-inicio');
         const nuevoTermino = document.getElementById('nuevo-termino');
-        const dos = n => String(n).padStart(2, '0');
-        const iso = (anio, mes, dia) => anio + '-' + dos(mes + 1) + '-' + dos(dia);
-        const ahora = new Date();
-        const HOY = iso(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
-        let periodoId = '';
-        let inicio = '';
-        let termino = '';
-        let activo = 'inicio';
-        let anioVista = ahora.getFullYear();
-        let mesVista = ahora.getMonth();
+
         const oscuro = () => document.documentElement.classList.contains('dark');
         const avisar = texto => {
             Swal.fire({
@@ -144,123 +205,7 @@
                 "confirmButtonText": 'Ok',
             })
         };
-        const legible = fecha => {
-            const [anio, mes, dia] = fecha.split('-').map(Number);
-            return dia + ' ' + MESES_CORTOS[mes - 1] + ' ' + anio;
-        };
-        const irA = fecha => {
-            anioVista = Number(fecha.slice(0, 4));
-            mesVista = Number(fecha.slice(5, 7)) - 1;
-        };
-        const mostrarError = texto => {
-            error.textContent = texto || '';
-            error.classList.toggle('hidden', !texto);
-        };
-        const clasesDia = fecha => {
-            const base = 'mx-auto flex h-9 w-9 items-center justify-center rounded-lg text-sm transition ';
-            if (fecha === inicio || fecha === termino) {
-                return base + 'bg-blue-600 font-bold text-white';
-            }
-            if (inicio && termino && fecha > inicio && fecha < termino) {
-                return base + 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:hover:bg-blue-500/30';
-            }
-            const color = fecha === HOY
-                ? 'font-bold text-violet-600 dark:text-violet-400'
-                : 'text-slate-700 dark:text-slate-200';
-            return base + 'hover:bg-slate-100 dark:hover:bg-[#1d2236] ' + color;
-        };
-        const pintarCalendario = () => {
-            titulo.textContent = MESES[mesVista] + ' ' + anioVista;
-            const desplazamiento = (new Date(anioVista, mesVista, 1).getDay() + 6) % 7;
-            const total = new Date(anioVista, mesVista + 1, 0).getDate();
-            const celdas = Array(desplazamiento).fill('<span></span>');
-            for (let dia = 1; dia <= total; dia++) {
-                const fecha = iso(anioVista, mesVista, dia);
-                celdas.push('<button type="button" data-fecha="' + fecha + '" class="' + clasesDia(fecha) + '">' + dia + '</button>');
-            }
-            dias.innerHTML = celdas.join('');
-        };
-        const pintarResumen = () => {
-            textos.inicio.textContent = inicio ? legible(inicio) : 'Seleccionar';
-            textos.termino.textContent = termino ? legible(termino) : 'Seleccionar';
-            tarjetas.forEach(tarjeta => {
-                const esActiva = tarjeta.dataset.campo === activo;
-                TARJETA_ACTIVA.forEach(clase => tarjeta.classList.toggle(clase, esActiva));
-                TARJETA_INACTIVA.forEach(clase => tarjeta.classList.toggle(clase, !esActiva));
-            });
-            anioTexto.textContent = termino ? termino.slice(0, 4) : '—';
-            guardarBoton.disabled = !(inicio && termino);
-        };
-        const refrescar = () => {
-            pintarResumen();
-            pintarCalendario();
-        };
-        const elegirDia = fecha => {
-            mostrarError('');
-            if (activo === 'inicio') {
-                inicio = fecha;
-                if (termino && termino < fecha) termino = '';
-                activo = 'termino';
-            } else if (inicio && fecha < inicio) {
-                inicio = fecha;
-                termino = '';
-            } else {
-                termino = fecha;
-            }
-            refrescar();
-        };
-        const mover = meses => {
-            const fecha = new Date(anioVista, mesVista + meses, 1);
-            anioVista = fecha.getFullYear();
-            mesVista = fecha.getMonth();
-            pintarCalendario();
-        };
-        const pintar = datos => {
-            const periodo = datos.periodos.find(p => p.id === datos.vigente) || datos.periodos[0];
-            periodoId = periodo ? String(periodo.id) : '';
-            inicio = periodo ? periodo.fecha_inicio : '';
-            termino = periodo ? periodo.fecha_termino : '';
-            activo = 'inicio';
-            estado.textContent = periodo && periodo.id === datos.vigente ? 'Periodo vigente hoy' : 'Sin periodo vigente hoy';
-            irA(inicio || HOY);
-            mostrarError('');
-            refrescar();
-        };
-        const cargar = () => {
-            fetch(URL_PERIODO, { credentials: 'same-origin', cache: 'no-store' })
-                .then(respuesta => respuesta.ok ? respuesta.json() : Promise.reject(new Error('HTTP ' + respuesta.status)))
-                .then(pintar)
-                .catch(() => mostrarError('No se pudo cargar el periodo.'));
-        };
-        const guardar = () => {
-            if (!inicio || !termino) return;
-            guardarBoton.disabled = true;
-            fetch(URL_PERIODO, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'X-CSRFToken': CSRF },
-                body: new URLSearchParams({
-                    id: periodoId,
-                    anio: termino.slice(0, 4),
-                    fecha_inicio: inicio,
-                    fecha_termino: termino
-                })
-            })
-                .then(respuesta => respuesta.json().then(datos => ({ ok: respuesta.ok, datos })))
-                .then(({ ok, datos }) => {
-                    if (!ok) {
-                        mostrarError(Object.values(datos.errores || {}).join(' '));
-                        pintarResumen();
-                        return;
-                    }
-                    pintar(datos);
-                    avisar('Periodo de planificación guardado.');
-                })
-                .catch(() => {
-                    mostrarError('No se pudo guardar el periodo.');
-                    pintarResumen();
-                });
-        };
+
         const mostrarErrorBloques = texto => {
             errorBloques.textContent = texto || '';
             errorBloques.classList.toggle('hidden', !texto);
@@ -368,32 +313,11 @@
                 }, 'Bloque eliminado.');
             });
         };
-        seccionPeriodo.addEventListener('click', event => {
-            const dia = event.target.closest('[data-fecha]');
-            if (dia) {
-                elegirDia(dia.dataset.fecha);
-                return;
-            }
-            const navegacion = event.target.closest('[data-nav]');
-            if (navegacion) {
-                mover(Number(navegacion.dataset.nav));
-                return;
-            }
-            const tarjeta = event.target.closest('[data-campo]');
-            if (tarjeta) {
-                activo = tarjeta.dataset.campo;
-                const fecha = activo === 'inicio' ? inicio : termino;
-                if (fecha) irA(fecha);
-                refrescar();
-            }
-        });
-        document.getElementById('restablecer-periodo').addEventListener('click', cargar);
-        guardarBoton.addEventListener('click', guardar);
+
         document.getElementById('agregar-bloque').addEventListener('click', () => enviarBloque({
             hora_inicio: nuevoInicio.value,
             hora_termino: nuevoTermino.value
         }));
-        cargar();
         cargarBloques();
     })();
 </script>

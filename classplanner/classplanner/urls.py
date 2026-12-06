@@ -12,6 +12,7 @@ from .views import (
     ListPromedioAsignatura, NotasDocente,
     ListAsignatura, CreateAsignatura, UpdateAsignatura, DeleteAsignatura,
     ListCargaHoraria, 
+    CreatePeriodo, UpdatePeriodo,
 )
 from .views import custom_logout
 # from django.contrib.auth.views import LoginView
@@ -23,6 +24,10 @@ urlpatterns = [
     path('sistema/periodoplanificacion/', views.PeriodoPlanificacion, name='periodoplanificacion'),
     path('sistema/bloqueshorarios/', views.BloquesHorarios, name='bloqueshorarios'),
     path('sistema/planificacion/', views.Planificacion, name='planificacion'),
+    path('sistema/planificacion/periodocreate', CreatePeriodo.as_view(), name='periodocreate'),
+    path('sistema/planificacion/periodoupdate/<int:pk>/', UpdatePeriodo.as_view(), name='periodoupdate'),
+    path('sistema/planificacion/activarplanificacion/', views.ActivarPlanificacion, name='activarplanificacion'),
+    path('sistema/planificacion/seleccionarplanificacion/<int:pk>/', views.SeleccionarPlanificacion, name='seleccionarplanificacion'),
 
     # ROLES
     path('sistema/createrol/', CreateRol.as_view(), name='createrol'),
