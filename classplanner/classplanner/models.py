@@ -174,7 +174,7 @@ class PromedioAsignatura(models.Model):
     nota = models.FloatField(null=True, blank=True)
     estudiante_id = models.ForeignKey(Estudiante, on_delete=models.CASCADE, to_field='rut')
     asignatura_id = models.ForeignKey(Asignatura, on_delete=models.CASCADE)
-    created_at = models.DateField(auto_now_add=True)
+    updated_at = models.DateField(auto_now=True)
 
     def __str__(self) -> str:
         valor = '—' if self.nota is None else self.nota

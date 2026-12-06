@@ -3,12 +3,18 @@ from io import BytesIO
 from pathlib import Path
 import locale
 locale.setlocale(locale.LC_TIME, 'Spanish_Spain.1252')
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import reportlab
+from django.conf import settings
 from django.core.exceptions import BadRequest
 from django.db.models.query import QuerySet
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.utils import timezone
+from django.contrib import messages
+from django.shortcuts import redirect
+from django.utils.http import content_disposition_header
+from django.utils.text import get_valid_filename
 from PIL import Image as PILImage
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT
@@ -25,9 +31,6 @@ from reportlab.platypus import (
     Table as PDFTable,
     TableStyle as PDFTableStyle,
 )
-
-from classplanner.models import PlanDeEstudio, PromedioAsignatura
-
 
 reportlab_fonts = Path(reportlab.__file__).parent / 'fonts'
 pdfmetrics.registerFont(TTFont('Vera', str(reportlab_fonts / 'Vera.ttf')))
@@ -100,6 +103,7 @@ def _exportar_notas_pdf(
     semestre: int,
     *,
     asignaturas,
+    anio_periodo: int,
     asistencia=None,
     observacion='',
 ):
@@ -110,42 +114,12 @@ def _exportar_notas_pdf(
     else:
         raise BadRequest('No se pudo completar la exportación')
 
-    notas_exportadas = list(notas.order_by('pk'))
+    notas_exportadas = list(notas)
     estudiante_exportado = estudiante.select_related(
         'curso_id__usuario_id'
     ).get()
 
     curso = estudiante_exportado.curso_id
-
-    planes = list(
-        PlanDeEstudio.objects.filter(
-            curso_id=curso,
-            asignatura_id__is_active=True,
-        ).select_related(
-            'curso_id',
-            'asignatura_id',
-            'asignatura_id__nombres_asignatura_id',
-            'asignatura_id__areas_planes_diferenciales_id',
-        ).order_by(
-            'asignatura_id__ident'
-        )
-    )
-
-    asignaturas_ids = [plan.asignatura_id_id for plan in planes]
-
-    notas_exportadas = list(
-        PromedioAsignatura.objects.filter(
-            estudiante_id=estudiante_exportado.rut,
-            asignatura_id__in=asignaturas_ids,
-        ).select_related(
-            'asignatura_id',
-            'asignatura_id__nombres_asignatura_id',
-            'asignatura_id__areas_planes_diferenciales_id',
-        ).order_by(
-            'asignatura_id_id',
-            'id',
-        )
-    )
 
     tabla_datos, cantidad_notas = _build_grade_table_data(
         notas_exportadas,
@@ -439,14 +413,63 @@ def _exportar_notas_pdf(
         onLaterPages=dibujar_pie,
     )
 
+    nombre_estudiante_archivo = get_valid_filename(estudiante_nombre)
+    etiqueta_semestre = '1erSemestre' if semestre == 1 else '2doSemestre'
+    nombre_archivo = (
+        f'InformeDeNotas_{anio_periodo}'
+        f'_{nombre_estudiante_archivo}_{etiqueta_semestre}.pdf'
+    )
+    directorio_exportaciones = Path(settings.MEDIA_ROOT) / 'promedios'
+    directorio_exportaciones.mkdir(parents=True, exist_ok=True)
+    contenido_pdf = pdf_buffer.getvalue()
+    (directorio_exportaciones / nombre_archivo).write_bytes(contenido_pdf)
+
     response = HttpResponse(
-        pdf_buffer.getvalue(),
+        contenido_pdf,
         content_type='application/pdf',
     )
 
-    response['Content-Disposition'] = (
-        f'attachment; filename=InformeDeNotas_'
-        f'{str(estudiante_nombre).replace(" ", "")}.pdf'
+    response['Content-Disposition'] = content_disposition_header(
+        as_attachment=True,
+        filename=nombre_archivo,
     )
 
+    return response
+
+def DescargaNotasHistoricos(filenames, request, rut, curso):
+    filenames = list(dict.fromkeys(filenames))
+    filenames = [
+        filename for filename in filenames if filename != 'exportar_todo'
+    ]
+    if not filenames:
+        messages.error(request, 'No existen informes para descargar o asegúrese de haber seleccionado por lo menos un informe')
+        return redirect('promedioasignaturahistorico', rut, curso)
+
+    directorio_exportaciones = (Path(settings.MEDIA_ROOT) / 'promedios').resolve()
+    archivo_zip = BytesIO()
+    with ZipFile(archivo_zip, 'w', compression=ZIP_DEFLATED) as zip_file:
+        for filename in filenames:
+            nombre = Path(filename)
+            if (
+                nombre.name != filename
+                or '/' in filename
+                or '\\' in filename
+                or nombre.suffix.lower() != '.pdf'
+            ):
+                raise Http404
+
+            ruta_pdf = (directorio_exportaciones / nombre).resolve()
+            if (
+                directorio_exportaciones not in ruta_pdf.parents
+                or not ruta_pdf.is_file()
+            ):
+                raise Http404
+
+            zip_file.write(ruta_pdf, arcname=nombre.name)
+
+    response = HttpResponse(
+        archivo_zip.getvalue(),
+        content_type='application/zip',
+    )
+    response['Content-Disposition'] = f'attachment; filename=InformesDeNotas_{rut}.zip'
     return response

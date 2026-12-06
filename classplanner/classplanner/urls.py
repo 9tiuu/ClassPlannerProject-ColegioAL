@@ -83,6 +83,10 @@ urlpatterns = [
     path('promedioasignatura/estudiante/<str:rut>/<int:curso_id>/', ListPromedioAsignatura.as_view(), name='promedioasignatura'),
     path('promedioasignaturaexport/<str:rut>/<int:export>', views.ExportarNotas, name='notasexport'),
     path('promedioasignatura/notasdocentelist/', NotasDocente.as_view(), name='notasdocente'),
+    path('promedioasignatura/estudiante/<str:rut>/<int:curso_id>/historico/', views.ListNotasHistoricas, name='promedioasignaturahistorico'),
+    path('promedioasignatura/estudiante/<str:rut>/<int:curso_id>/download-selected/', views.DescargarNotasHistoricos, name='promedioasignaturazip'),
+    path('promedioasignatura/preview/<str:filename>/', views.PrevisualizarNota, name='informepdfpreview'),
+    path('promedioasignatura/download/<str:filename>/', views.DescargarNota, name='informepdfdownload'),
 
     # ASIGNATURAS
     path('asignaturas/', ListAsignatura.as_view(), name='asignaturas'),

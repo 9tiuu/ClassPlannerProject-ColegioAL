@@ -54,6 +54,9 @@ from .static.classplanner.py.exportar_cargas_horarios import (
     exportar_cargas,
     exportar_horarios,
 )
+from .static.classplanner.py.exportar_notas import (
+    DescargaNotasHistoricos
+)
 from datetime import time, datetime, date
 from collections import Counter
 from django.db.models import Count
@@ -1161,11 +1164,34 @@ class ListCursos(ListView):
     template_name = 'classplanner/cursos/cursolist.html'
     context_object_name = 'curso'
 
+    def get_periodos(self):
+        return list(
+            AnioPlanificacion.objects.order_by('-anio').values_list('anio', flat=True)
+        )
+
+    def get_periodo_seleccionado(self):
+        periodos = self.get_periodos()
+        periodo = self.request.GET.get('periodo')
+        if periodo and periodo.isdecimal() and int(periodo) in periodos:
+            return int(periodo)
+        return periodos[0] if periodos else None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['periodos'] = self.get_periodos()
+        context['periodo_seleccionado'] = self.get_periodo_seleccionado()
+        return context
+
     def get_queryset(self):
         queryset = super().get_queryset()
 
+        periodo = self.get_periodo_seleccionado()
+        if periodo is None:
+            queryset = queryset.none()
+        else:
+            queryset = queryset.filter(anio_planificacion__anio=periodo)
+
         # mostrar horas como entero si es XX,0
-        hrs = self.request.GET.get('hrs')
         for curso in queryset:
             if curso.horas_plan_total == int(curso.horas_plan_total):
                 curso.horas_plan_total = floor(curso.horas_plan_total)
@@ -1177,8 +1203,7 @@ class ListCursos(ListView):
             ],
             output_field=IntegerField(),
         )
-        print(AnioPlanificacion.objects.order_by('-anio').first())
-        return queryset.filter(anio_planificacion=AnioPlanificacion.objects.order_by('-anio').first()).order_by(orden_nivel)
+        return queryset.order_by(orden_nivel)
 
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root', 'Administrador', 'Director'), name='dispatch')
@@ -1214,7 +1239,10 @@ class CreateCurso(CreateView):
         nivel = form.cleaned_data.get('nivel')
         letra = form.cleaned_data.get('letra')
         if Curso.objects.filter(nivel=nivel, letra=letra).exists():
-            form.add_error('letra', 'Ya existe un curso con este nivel y letra.')
+            if Curso.objects.filter(nivel=nivel, letra=letra, anio_planificacion_id=AnioPlanificacion.objects.order_by('-anio').first().pk).exists():
+                form.add_error('letra', 'Ya existe un curso con este nivel y letra.')
+            else:
+                form.add_error('letra', 'Ya existe un curso con este nivel y letra en otro periodo, puede seleccionar "Ascender jefaturas" en el listado de cursos para hacerlo visible.')
             return self.form_invalid(form)
 
         # Validar que no exista otro curso con la misma jefatura
@@ -1688,22 +1716,153 @@ def ExportarNotas(request, rut, export):
     estudiante = get_object_or_404(Estudiante, rut=rut)
     if not export:
         raise BadRequest('No se pudo completar la exportación')
+    periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+    if periodo_actual is None:
+        messages.error(
+            request,
+            'No existe un período de planificación para exportar las notas.',
+        )
+        return redirect(
+            'promedioasignatura',
+            rut=estudiante.rut,
+            curso_id=estudiante.curso_id_id,
+        )
+
     planes = list(obtener_planes(estudiante.curso_id))
     asignaturas = [plan.asignatura_id for plan in planes]
     notas_estudiante = PromedioAsignatura.objects.filter(
         estudiante_id=estudiante.rut,
         asignatura_id__in=[asignatura.pk for asignatura in asignaturas],
+        updated_at__year=periodo_actual.anio-1,
     ).order_by(
         'asignatura_id__ident',
         'id',
     )
+    anios_notas = set(
+        notas_estudiante.order_by().values_list(
+            'updated_at__year',
+            flat=True,
+        ).distinct()
+    )
+    if len(anios_notas) > 1:
+        messages.error(
+            request,
+            'No se pueden exportar notas que pertenecen a distintos años.',
+        )
+        return redirect(
+            'promedioasignatura',
+            rut=estudiante.rut,
+            curso_id=estudiante.curso_id_id,
+        )
+
     return _exportar_notas_pdf(
         notas_estudiante,
         Estudiante.objects.filter(rut=estudiante.rut),
         export,
         asignaturas=asignaturas,
+        anio_periodo=periodo_actual.anio-1,
         asistencia=request.GET.get('asistencia'),
         observacion=request.GET.get('observacion'),
+    )
+
+@login_required
+def ListNotasHistoricas(request, rut, curso_id):
+    estudiante = Estudiante.objects.filter(rut=rut, curso_id=curso_id).get()
+    fecha_desde = request.GET.get('fecha_desde', '')
+    fecha_hasta = request.GET.get('fecha_hasta', '')
+    try:
+        anio_desde = int(fecha_desde) if fecha_desde else None
+    except ValueError:
+        anio_desde = None
+    try:
+        anio_hasta = int(fecha_hasta) if fecha_hasta else None
+    except ValueError:
+        anio_hasta = None
+
+    p = Path(settings.MEDIA_ROOT) / 'promedios'
+    anios = []
+    exportados = {}
+    if p.is_dir():
+        for archivo in p.iterdir():
+            if (
+                not archivo.is_file()
+                or not archivo.name.startswith('InformeDeNotas_')
+                or archivo.suffix.lower() != '.pdf'
+            ):
+                continue
+            try:
+                anio = int(
+                    archivo.stem.removeprefix('InformeDeNotas_')[:4]
+                )
+                print(anio)
+                semestre = archivo.stem.removesuffix('oSemestre').endswith('d') # Es segundo semestre
+            except ValueError:
+                print()
+                continue
+
+            anios.append(anio)
+            if anio_desde is not None and anio < anio_desde:
+                continue
+            if anio_hasta is not None and anio > anio_hasta:
+                continue
+
+            exportados[archivo.name] = ['Segundo' if semestre else 'Primer',anio]
+
+    return render(request, 'classplanner/promedioasignatura/promedioasignaturahistorico.html', {
+        'estudiante': estudiante,
+        'exportados': exportados,
+        'ult_anio': max(anios)+1 if anios else '',
+        'fecha_desde': fecha_desde,
+        'fecha_hasta': fecha_hasta,
+    })
+
+def DescargarNotasHistoricos(request, rut, curso_id):
+    return DescargaNotasHistoricos(request.POST.getlist('export_checkbox'), request, rut, curso_id)
+
+@login_required
+def DescargarNota(request, filename):
+    nombre = Path(filename)
+    if (
+        nombre.name != filename
+        or '/' in filename
+        or '\\' in filename
+        or nombre.suffix.lower() != '.pdf'
+    ):
+        raise Http404
+
+    directorio_exportaciones = (Path(settings.MEDIA_ROOT) / 'promedios').resolve()
+    ruta_pdf = (directorio_exportaciones / nombre).resolve()
+    if directorio_exportaciones not in ruta_pdf.parents or not ruta_pdf.is_file():
+        raise Http404
+
+    return FileResponse(
+        ruta_pdf.open('rb'),
+        content_type='application/pdf',
+        as_attachment=True,
+        filename=nombre.name,
+    )
+
+@login_required
+def PrevisualizarNota(request, filename):
+    nombre = Path(filename)
+    if (
+        nombre.name != filename
+        or '/' in filename
+        or '\\' in filename
+        or nombre.suffix.lower() != '.pdf'
+    ):
+        raise Http404
+
+    directorio_exportaciones = (Path(settings.MEDIA_ROOT) / 'promedios').resolve()
+    ruta_pdf = (directorio_exportaciones / nombre).resolve()
+    if directorio_exportaciones not in ruta_pdf.parents or not ruta_pdf.is_file():
+        raise Http404
+
+    return FileResponse(
+        ruta_pdf.open('rb'),
+        content_type='application/pdf',
+        as_attachment=False,
+        filename=nombre.name,
     )
 
 @method_decorator(login_required, name='dispatch')

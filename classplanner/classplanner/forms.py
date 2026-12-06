@@ -438,6 +438,7 @@ class PlanillaNotasForm(forms.Form):
                     if indice < len(guardadas):
                         if guardadas[indice].nota != valor:
                             guardadas[indice].nota = valor
+                            guardadas[indice].updated_at = now().date()
                             actualizar.append(guardadas[indice])
                     else:
                         crear.append(PromedioAsignatura(
@@ -448,7 +449,7 @@ class PlanillaNotasForm(forms.Form):
                 borrar.extend(nota.pk for nota in guardadas[len(valores):])
         with transaction.atomic():
             if actualizar:
-                PromedioAsignatura.objects.bulk_update(actualizar, ['nota'])
+                PromedioAsignatura.objects.bulk_update(actualizar, ['nota', 'updated_at'])
             if crear:
                 PromedioAsignatura.objects.bulk_create(crear)
             if borrar:
