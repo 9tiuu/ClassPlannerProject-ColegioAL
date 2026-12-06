@@ -4,6 +4,7 @@ from django.contrib.auth.models import AbstractUser
 # from django.utils.timezone import now
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.db.models import Q
 
 # ID proporcionado por django EN TODOS los MODELOS ---------
 
@@ -14,9 +15,17 @@ class AnioPlanificacion(models.Model):
     )
     fecha_inicio = models.DateField()
     fecha_termino = models.DateField()
+    activo = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['-anio']
+        constraints = [
+            models.UniqueConstraint(
+                fields = ['activo'],
+                condition = Q(activo=True),
+                name = 'un_solo_periodo_activo'
+            )
+        ]
 
     def clean(self):
         if self.fecha_inicio and self.fecha_termino and self.fecha_termino < self.fecha_inicio:
@@ -25,10 +34,7 @@ class AnioPlanificacion(models.Model):
     @classmethod
     def vigente(cls, hoy=None):
         hoy = hoy or timezone.localdate()
-        return cls.objects.filter(
-            fecha_inicio__lte=hoy,
-            fecha_termino__gte=hoy,
-        ).order_by('-anio').first()
+        return cls.objects.filter(activo=True, fecha_inicio__lte=hoy, fecha_termino__gte=hoy).first()
 
     def __str__(self) -> str:
         return f'Planificación {self.anio}: {self.fecha_inicio:%d-%m-%Y} a {self.fecha_termino:%d-%m-%Y}'
