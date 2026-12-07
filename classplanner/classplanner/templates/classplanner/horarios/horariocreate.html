@@ -98,69 +98,43 @@
             </div>
 
             <div class="flex justify-end flex-row gap-2 my-8 w-full">
-                <a href="{% url 'horarios' %}" class="flex items-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center transition duration-300 rounded-lg px-4 py-3">Volver atrás</a>
-                <button type="submit" class="flex items-center gap-2 text-white text-sm font-semibold bg-blue-600 hover:bg-blue-800 text-center transition duration-300 rounded-lg px-4 py-3">Crear horario</button>
+                <a href="{% url 'horarios' %}" class="flex items-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center transition duration-300 rounded-lg px-4 py-3">
+                    Volver atrás
+                </a>
+                <button type="submit" class="flex items-center gap-2 text-white text-sm font-semibold bg-blue-600 hover:bg-blue-800 text-center transition duration-300 rounded-lg px-4 py-3">
+                    Crear horario
+                </button>
             </div>
         </form>
     </div>
 </div>
 
 <!-- MODAL -->
-<div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50">
-    <div class="w-full md:max-w-lg max-w-sm rounded-lg bg-white p-6 dark:bg-[#171c2b] dark:text-[#a8b2d2]">
-        <h3 class="text-xl font-bold text-[#234FA8] dark:text-blue-400">Asignar hora de clase</h3>
-        <p class="text-sm mb-4 text-slate-500 dark:text-slate-400 sm:text-base">Seleccione los siguientes campos:</p>
-
-        <div class="mb-4">
-            <label class="mb-1 block text-sm font-semibold text-slate-600 dark:text-white">Asignatura <b class="text-red-600">*</b></label>
-            <select id="sel-asignatura" class="w-full bg-white dark:bg-[#171c2b] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:text-white"></select>
-        </div>
-
-        <div class="">
-            <label class="mb-1 block text-sm font-semibold text-slate-600 dark:text-white">Docente <b class="text-red-600">*</b></label>
-            <select id="sel-docente" class="w-full bg-white dark:bg-[#171c2b] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:text-white"></select>
-            <p class="text-amber-600 mb-4 mt-2 dark:text-amber-500 font-semibold text-xs">Verifique que el docente esté asignado a la asignatura y tenga una carga horaria para el año de planificación.</p>
-        </div>
-
-        <div class="flex flex-col w-full mt-4">
-            <label class="mb-1 block text-sm font-semibold text-slate-600 dark:text-white">Aula <b class="text-red-600">*</b></label>
-            <select id="aula_id" class="w-full bg-white dark:bg-[#171c2b] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:text-white">
-                <option value="">---------</option>
-                {% for a in aulas %}
-                    <option value="{{ a.pk }}" {% if aula_sel == a.pk|stringformat:"s" %}selected{% endif %}>{{ a }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <p id="modal-error" class="hidden bg-red-100 dark:bg-red-900/40 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200"></p>
-
-        <div class="flex justify-between mt-8">
-            <button type="button" id="btn-quitar" class="text-sm font-semibold text-red-500 hover:text-red-700 dark:text-red-400 hover:dark:text-red-500">Quitar</button>
-            <div class="flex gap-2">
-                <button type="button" id="btn-cancelar" class="flex items-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center transition duration-300 rounded-lg px-4 py-3">Cancelar</button>
-                <button type="button" id="btn-guardar" class="flex items-center gap-2 text-white text-sm font-semibold bg-blue-600 hover:bg-blue-800 text-center transition duration-300 rounded-lg px-4 py-3">Guardar selección</button>
-            </div>
-        </div>
-    </div>
-</div>
+{% include 'classplanner/horarios/modal_bloque.html' %}
 
 {{ datos|json_script:"datos-horario" }}
 
 <script>
-    const DATOS = JSON.parse(document.getElementById('datos-horario').textContent);
+    // EDITOR DE HORARIO ----------------------------------------------------------------------------------
+    const DATOS = JSON.parse(document.getElementById("datos-horario").textContent);
+    const modal = document.getElementById("modal");
+    const selPlan = document.getElementById("plan_id");
+    const btnAgregar = document.getElementById("btn-agregar-slot");
+    const btnQuitarSlot = document.getElementById("btn-quitar-slot");
 
-    const modal = document.getElementById('modal');
-    const selPlan = document.getElementById('plan_id');
-    const selAsig = document.getElementById('sel-asignatura');
-    const selDoc = document.getElementById('sel-docente');
-    const selAula = document.getElementById('aula_id'); 
+    const slots = [...modal.querySelectorAll(".slot")].map((el) => ({
+        el,
+        asig: el.querySelector(".sel-asignatura"),
+        doc: el.querySelector(".sel-docente"),
+        aula: el.querySelector(".sel-aula"),
+    }));
+
     let casillaActual = null;
-    let planAnterior = selPlan.value;
 
     function llenarSelect(select, items, placeholder) {
-        select.innerHTML = '';
-        select.add(new Option(placeholder, ''));
-        items.forEach(i => select.add(new Option(i.texto, i.id)));
+        select.innerHTML = "";
+        select.add(new Option(placeholder, ""));
+        items.forEach((i) => select.add(new Option(i.texto, i.id)));
     }
 
     function asignaturasDelPlan() {
@@ -168,141 +142,253 @@
         return plan ? plan.asignaturas : [];
     }
 
-    function cargarDocentes(asigId) {
+    function cargarDocentes(slot, asigId) {
         const lista = asigId
-            ? DATOS.docentes.filter(d => d.asignaturas.map(String).includes(String(asigId)))
-            : [];
+        ? DATOS.docentes.filter((d) =>
+            d.asignaturas.map(String).includes(String(asigId)),
+        ): [];
 
-        let placeholder = '---------';
+        let placeholder = "---------";
+
         if (!asigId) {
-            placeholder = 'Seleccione primero una asignatura...';
+            placeholder = "Seleccione primero una asignatura...";
         } else if (lista.length === 0) {
-            placeholder = 'No hay docentes para la asignatura seleccionada...';
+            placeholder = "No hay docentes para la asignatura seleccionada...";
         }
 
         llenarSelect(
-            selDoc, lista.map(d => ({ id: d.id, texto: `${d.nombre} (${d.asignadas}/${d.contrato} hrs)` })), placeholder
+            slot.doc, lista.map((d) => ({
+                id: d.id,
+                texto: `${d.nombre} (${d.asignadas}/${d.contrato} hrs)`,
+            })), placeholder,
         );
     }
 
     function cargarSelects() {
-        llenarSelect(selAsig, asignaturasDelPlan().map(a => ({ id: a.id, texto: a.nombre })), '---------');
-        cargarDocentes('');
+        slots.forEach((s) => {
+            llenarSelect(
+                s.asig,
+                asignaturasDelPlan().map((a) => ({ id: a.id, texto: a.nombre })),
+                "---------",
+            );
+            cargarDocentes(s, "");
+        });
     }
 
-    selAsig.addEventListener('change', () => cargarDocentes(selAsig.value));
+    slots.forEach((s) =>
+        s.asig.addEventListener("change", () => cargarDocentes(s, s.asig.value)),
+    );
 
     function nombreAsignatura(id) {
-        const a = asignaturasDelPlan().find(x => String(x.id) === String(id));
-        return a ? a.nombre : '';
+        const a = asignaturasDelPlan().find((x) => String(x.id) === String(id));
+        return a ? a.nombre : "";
     }
 
     function colorAsignatura(id) {
-        const a = asignaturasDelPlan().find(x => String(x.id) === String(id));
-        return a && a.color ? a.color : '';
+        const a = asignaturasDelPlan().find((x) => String(x.id) === String(id));
+        return a && a.color ? a.color : "";
     }
 
     function nombreDocente(id) {
-        const d = DATOS.docentes.find(x => String(x.id) === String(id));
-        return d ? d.nombre : '';
+        const d = DATOS.docentes.find((x) => String(x.id) === String(id));
+        return d ? d.nombre : "";
     }
 
     function nombreAula(id) {
-        const o = [...selAula.options].find(x => x.value === String(id));
-        return o && o.value ? o.text : '';
+        const o = [...slots[0].aula.options].find((x) => x.value === String(id));
+        return o && o.value ? o.text : "";
     }
 
-    // Casillas ----------
-    function pintarCasilla(casilla, asigId, docId, aulaId = '') {
-        const vacio = casilla.querySelector('.vacio');
-        const asignado = casilla.querySelector('.asignado');
-        const colorAsig = (colorAsignatura(asigId));
+    // casillas ----------
+    function pintarSlot(casilla, i, asigId, docId, aulaId) {
+        const el = casilla.querySelector(`.asignado[data-slot="${i}"]`);
 
-        casilla.querySelector('.in-asignatura').value = asigId;
-        casilla.querySelector('.in-docente').value = docId;
-        casilla.querySelector('.in-aula').value = aulaId; 
+        [...el.classList].forEach((clase) => {
+            if (clase.startsWith("bg-[") || clase.startsWith("border-["))
+            el.classList.remove(clase);
+        });
 
         if (asigId && docId && aulaId) {
-            casilla.querySelector('.txt-asignatura').textContent = nombreAsignatura(asigId);
-            casilla.querySelector('.txt-docente').textContent = 'Docente: ' + nombreDocente(docId);
-            casilla.querySelector('.txt-aula').textContent = 'Aula: ' + nombreAula(aulaId);
-            
-            [...asignado.classList].forEach(clase => {
-                if (clase.startsWith('bg-[') || clase.startsWith('border-[')) {
-                    asignado.classList.remove(clase);
-                }
-            });
+            el.querySelector(".in-asignatura").value = asigId;
+            el.querySelector(".in-docente").value = docId;
+            el.querySelector(".in-aula").value = aulaId;
+            el.querySelector(".txt-asignatura").textContent = nombreAsignatura(asigId);
+            el.querySelector(".txt-docente").textContent = `Docente: ${nombreDocente(docId)}`;
+            el.querySelector(".txt-aula").textContent = `Aula: ${nombreAula(aulaId)}`;
 
-            asignado.classList.add(`bg-[${colorAsig}]/15`);
-            asignado.classList.add(`border-[${colorAsig}]/45`);
-
-            vacio.classList.add('hidden');
-            asignado.classList.remove('hidden');
-            
+            const color = colorAsignatura(asigId);
+            if (color) el.classList.add(`bg-[${color}]/15`, `border-[${color}]/45`);
+            el.classList.remove("hidden");
         } else {
-            vacio.classList.remove('hidden');
-            asignado.classList.add('hidden');
+            el.querySelector(".in-asignatura").value = "";
+            el.querySelector(".in-docente").value = "";
+            el.querySelector(".in-aula").value = "";
+            el.classList.add("hidden");
         }
+    }
+
+    // items = [{asig, doc, aula}, ...] (máx. 2)
+    function pintarCasilla(casilla, items) {
+        slots.forEach((_, i) => {
+            const it = items[i] || { asig: "", doc: "", aula: "" };
+            pintarSlot(casilla, i, it.asig, it.doc, it.aula);
+        });
+        casilla.querySelector(".vacio").classList.toggle("hidden", items.length > 0);
+    }
+
+    function itemsDeCasilla(casilla) {
+        return [...casilla.querySelectorAll(".asignado")].map((el) => ({
+            asig: el.querySelector(".in-asignatura").value,
+            doc: el.querySelector(".in-docente").value,
+            aula: el.querySelector(".in-aula").value,
+        })).filter((it) => it.asig);
     }
 
     function limpiarCasillas() {
-        document.querySelectorAll('.casilla').forEach(c => pintarCasilla(c, '', ''));
+        document.querySelectorAll(".casilla").forEach((c) => pintarCasilla(c, []));
     }
 
     function hayCasillasAsignadas() {
-        return [...document.querySelectorAll('.in-asignatura')].some(i => i.value);
+        return [...document.querySelectorAll(".in-asignatura")].some((i) => i.value);
     }
 
-    // Modal ----------
-    const errorSelection = document.getElementById('select-curso');
+    // modal ----------
+    function mostrarSegundo(visible) {
+        slots[1].el.classList.toggle("hidden", !visible);
+        btnAgregar.classList.toggle("hidden", visible);
+
+        if (!visible) {
+            slots[1].asig.value = "";
+            cargarDocentes(slots[1], "");
+            slots[1].aula.value = "";
+        }
+    }
+
+    function errorModal(texto) {
+        const e = document.getElementById("modal-error");
+        e.textContent = texto;
+        e.classList.remove("hidden");
+        setTimeout(() => e.classList.add("hidden"), 5000);
+    }
+
     function abrirModal(casilla) {
         if (!selPlan.value) {
-            errorSelection.classList.remove('hidden');
-            setTimeout(() => errorSelection.classList.add('hidden'), 5000)
+            const aviso = document.getElementById("select-curso");
+
+            if (aviso) {
+                aviso.classList.remove("hidden");
+                setTimeout(() => aviso.classList.add("hidden"), 5000);
+            }
             return;
         }
+
         casillaActual = casilla;
-        selAsig.value = casilla.querySelector('.in-asignatura').value;
-        cargarDocentes(selAsig.value);  
-        selDoc.value = casilla.querySelector('.in-docente').value;
-        selAula.value = casilla.querySelector('.in-aula').value;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
+        const items = itemsDeCasilla(casilla);
+
+        slots.forEach((s, i) => {
+            const it = items[i] || { asig: "", doc: "", aula: "" };
+            s.asig.value = it.asig;
+            cargarDocentes(s, it.asig);
+            s.doc.value = it.doc;
+            s.aula.value = it.aula;
+        });
+        mostrarSegundo(items.length > 1);
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
     }
 
     function cerrarModal() {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
         casillaActual = null;
     }
 
-    document.querySelectorAll('.casilla').forEach(c => {
-        c.addEventListener('click', () => abrirModal(c));
-    });
+    document.querySelectorAll(".casilla").forEach((c) => c.addEventListener("click", () => abrirModal(c)));
+    btnAgregar.addEventListener("click", () => mostrarSegundo(true));
+    btnQuitarSlot.addEventListener("click", () => mostrarSegundo(false));
 
-    document.getElementById('btn-guardar').addEventListener('click', () => {
-        if (!selAsig.value || !selDoc.value || !selAula.value) {
-            const modalError = document.getElementById('modal-error');
-            modalError.classList.remove('hidden');
-            modalError.textContent = 'Seleccione una asignatura, un docente disponible y un aula de clases.';
-            setTimeout(() => modalError.classList.add('hidden'), 5000);
+    document.getElementById("btn-guardar").addEventListener("click", () => {
+        const items = [];
+        let incompleto = false;
+
+        slots.forEach((s) => {
+            const v = { asig: s.asig.value, doc: s.doc.value, aula: s.aula.value };
+            const llenos = [v.asig, v.doc, v.aula].filter(Boolean).length;
+            if (llenos === 3) items.push(v);
+            else if (llenos > 0) incompleto = true;
+        });
+
+        if (incompleto || items.length === 0) {
+            errorModal("Seleccione una asignatura, un docente disponible y un aula de clases.");
+            return;
         }
-        pintarCasilla(casillaActual, selAsig.value, selDoc.value, selAula.value);
+
+        if (items.length === 2 && items[0].asig === items[1].asig && items[0].doc === items[1].doc) {
+            errorModal("La segunda asignatura no puede ser igual a la primera con el mismo docente.");
+            return;
+        }
+
+        pintarCasilla(casillaActual, items);
         cerrarModal();
     });
 
-    document.getElementById('btn-quitar').addEventListener('click', () => {
-        pintarCasilla(casillaActual, '', '');
+    document.getElementById("btn-quitar").addEventListener("click", () => {
+        pintarCasilla(casillaActual, []);
         cerrarModal();
     });
 
-    document.getElementById('btn-cancelar').addEventListener('click', cerrarModal);
-    modal.addEventListener('click', e => { if (e.target === modal) cerrarModal(); });
+    document.getElementById("btn-cancelar").addEventListener("click", cerrarModal);
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) cerrarModal();
+    });
 
-    // Cambio de curso: las asignaturas dependen de su plan ----------
+    // mostrar tabla segun la jornada
+    const radiosJornada = document.querySelectorAll('input[name="jornada"]');
+    const tablaJM = document.getElementById("table_jm");
+    const tablaJT = document.getElementById("table_jt");
+
+    function mostrarTabla(tabla, visible) {
+        tabla.classList.toggle("hidden", !visible);
+        tabla.querySelectorAll("input").forEach((i) => (i.disabled = !visible)); // no se envian
+    }
+
+    function actualizarTablas() {
+        const jornada = document.querySelector('input[name="jornada"]:checked').value;
+        mostrarTabla(tablaJM, jornada === "JM");
+        mostrarTabla(tablaJT, jornada === "JT");
+    }
+
+    radiosJornada.forEach((r) => r.addEventListener("change", actualizarTablas));
+    actualizarTablas();
+
+    // cargar selects y repintar casillas guardadas / tras error ----------
+    cargarSelects();
+    const porCasilla = new Map();
+
+    DATOS.previas.forEach((p) => {
+        const input = document.querySelector(`input[name="asignatura_${p.clave}"]`);
+        if (!input) return;
+        const casilla = input.closest(".casilla");
+        const items = porCasilla.get(casilla) || [];
+
+        items.push({
+            asig: String(p.asignatura),
+            doc: String(p.docente),
+            aula: p.aula ? String(p.aula) : "",
+        });
+        porCasilla.set(casilla, items);
+    });
+
+    porCasilla.forEach((items, casilla) => pintarCasilla(casilla, items));
+    // FIN EDITOR DE HORARIO ----------------------------------------------------------------------------------
+
+    let planAnterior = selPlan.value;
+
+    // cambio de curso: las asignaturas dependen de su plan ----------
     selPlan.addEventListener('change', () => {
         if (hayCasillasAsignadas()) {
-            if (!confirm('Al cambiar de curso se borrarán las horas asignadas. ¿Continuar?')) {
+            // mensaje de confirmacion temporal: comprobando su funcionamiento
+            if (!confirm('Al cambiar de curso se borrarán las horas asignadas. ¿Continuar?')) { 
                 selPlan.value = planAnterior;
                 return;
             }
@@ -310,33 +396,6 @@
         }
         planAnterior = selPlan.value;
         cargarSelects();
-    });
-
-    // Mostrar tablas según la jornada ----------
-    const radiosJornada = document.querySelectorAll('input[name="jornada"]');
-    const tablaJM = document.getElementById('table_jm');
-    const tablaJT = document.getElementById('table_jt');
-
-    function mostrarTabla(tabla, visible) {
-        tabla.classList.toggle('hidden', !visible);
-        // Los inputs deshabilitados no se envían con el formulario
-        tabla.querySelectorAll('input').forEach(i => i.disabled = !visible);
-    }
-
-    function actualizarTablas() {
-        const jornada = document.querySelector('input[name="jornada"]:checked').value;
-        mostrarTabla(tablaJM, jornada === 'JM' || jornada === 'AMBAS');
-        mostrarTabla(tablaJT, jornada === 'JT' || jornada === 'AMBAS');
-    }
-
-    radiosJornada.forEach(r => r.addEventListener('change', actualizarTablas));
-    actualizarTablas();
-
-    // Restauraracion tras un error de validacion ----------
-    cargarSelects();
-    DATOS.previas.forEach(p => {
-        const input = document.querySelector(`input[name="asignatura_${p.clave}"]`);
-        if (input) pintarCasilla(input.closest('.casilla'), p.asignatura, p.docente, p.aula);
     });
 
     function exitConfirm(button) {
@@ -355,7 +414,6 @@
             "cancelButtonText": 'Cancelar',
         }).then((r) => {
             if (!r.isConfirmed) return;
-
             if (button.id != '') {
                 window.location.assign(button.dataset.url);
             } else {

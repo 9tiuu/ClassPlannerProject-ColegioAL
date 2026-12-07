@@ -230,8 +230,13 @@ class CargaHoraria(models.Model):
         return f'{self.usuario_id} - {self.hrs_contrato} hrs. Contrato - {self.hrs_aula} hrs. Aula / Planificación: {self.anio_planificacion}'
 
 class Horario(models.Model):
+    class Jornada(models.TextChoices):
+        MANANA = 'JM', 'Jornada de mañana'
+        TARDE = 'JT', 'Jornada de tarde'
+
     plan_de_estudio_id = models.ForeignKey(PlanDeEstudio, on_delete=models.RESTRICT)
     anio_planificacion = models.PositiveIntegerField(null=True, blank=True)
+    jornada = models.CharField(max_length=2, choices=Jornada.choices, default=Jornada.MANANA)
 
     def __str__(self) -> str:
         return f'Plan {self.plan_de_estudio_id}, Planificacion: {self.anio_planificacion}'
