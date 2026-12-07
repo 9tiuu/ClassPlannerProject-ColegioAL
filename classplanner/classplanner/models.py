@@ -150,7 +150,7 @@ class Curso(models.Model):
     nivel = models.CharField(max_length=12, choices=Nivel.choices)
     letra = models.CharField(max_length=1)
     horas_plan_total = models.FloatField()
-    usuario_id = models.ForeignKey(Usuario, on_delete=models.RESTRICT)
+    usuario_id = models.ForeignKey(Usuario, on_delete=models.RESTRICT, null=True)
     anio_planificacion = models.ForeignKey(AnioPlanificacion, on_delete=models.RESTRICT)
     
     def __str__(self) -> str:
