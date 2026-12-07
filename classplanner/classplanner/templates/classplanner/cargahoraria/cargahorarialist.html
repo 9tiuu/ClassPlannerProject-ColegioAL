@@ -26,13 +26,9 @@
                     </svg>
                 </div>
 
-                <div class="flex items-center justify-center gap-2 w-auto border px-8 py-3 rounded-lg cursor-pointer rounded-lg hover:transition transition hover:duration-200 duration-200 bg-slate-200 hover:bg-slate-300 dark:bg-[#262d48] dark:hover:bg-[#1d2236]">
-                    <a href="{% url 'cargashistorica' %}" class="flex md:w-auto w-full items-center justify-center text-sm font-semibold">
-                        <p class="w-max text-slate-700 dark:text-white text-sm font-semibold">
-                            Ver históricas
-                        </p>
-                    </a>
-                </div>
+                <a href="{% url 'cargashistorica' %}" class="flex items-center justify-center gap-2 w-auto text-sm font-semibold px-8 py-3 cursor-pointer rounded-lg hover:transition transition hover:duration-200 duration-200 border border-slate-200 hover:border-slate-300 dark:border-[#262d48] dark:hover:border-[#1d2236] bg-slate-200 hover:bg-slate-300 dark:bg-[#262d48] dark:hover:bg-[#1d2236]">
+                    <p class="w-max text-slate-700 dark:text-white text-sm font-semibold"> Ver históricas</p>
+                </a>
             </div>
             <form method="POST">
                 {% csrf_token %}
@@ -96,7 +92,7 @@
                             {{ c.usuario_id }}
                         </td>
                         <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal capitalize">
-                            <p class="text-green-600 dark:text-green-500 text-xs font-semibold bg-green-600/20 px-4 py-1 text-center w-16 rounded">
+                            <p class="text-blue-600 dark:text-blue-400 text-xs font-semibold bg-blue-600/20 px-4 py-1 text-center w-16 rounded">
                                 {{ c.anio_planificacion }}
                             </p>
                         </td>

@@ -216,6 +216,8 @@ def SeleccionarPlanificacion(request, pk):
     with transaction.atomic():
         AnioPlanificacion.objects.filter(activo=True).update(activo=False)  # desactivar todos los periodos
         AnioPlanificacion.objects.filter(pk=periodo.pk).update(activo=True) # activar el periodo seleccionado
+
+    messages.success(request, '¡Periodo de planificación activado!')
     return redirect('planificacion')
 
 @login_required
@@ -2568,11 +2570,60 @@ class ListCargaHoraria(ListView):
 
     def get_queryset(self):
         periodo_actual = AnioPlanificacion.objects.filter(activo=True).get().anio
+
+        if periodo_actual is None:
+            return CargaHoraria.objects.none()
+
+        periodo_actual = periodo_actual.anio
         queryset = CargaHoraria.objects.filter(anio_planificacion=periodo_actual)
         return queryset
 
 DIAS_CODIGO = {1: 'L', 2: 'M', 3: 'X', 4: 'J', 5: 'V'}
-PATRON_CASILLA = re.compile(r'^asignatura_(JM|JT)_(\d+)_(\d+)$')
+PATRON_CASILLA = re.compile(r'^asignatura_(JM|JT)_(\d+)_(\d+)_([01])$')
+MAX_CLASES_POR_BLOQUE = 2
+
+JORNADAS = {
+    'JM': {'nombre': 'Jornada de mañana', 'inicio': time(7, 45), 'fin': time(15, 45)},
+    'JT': {'nombre': 'Jornada de tarde',  'inicio': time(14, 0),  'fin': time(19, 0)},
+}
+
+def agrupar_por_bloque(clases):
+    ocupadas = defaultdict(list)
+    for c in clases:
+        ocupadas[(c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino)].append(c)
+    return ocupadas
+
+def jornadas_de_horario(horario, clases):
+    codigo = horario.jornada
+    ocupadas = agrupar_por_bloque(clases)
+    filas = []
+    for numero, b in enumerate(obtener_bloques_por_jornada()[codigo], start=1):
+        celdas = [
+            ocupadas.get((DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']), [])
+            for n in sorted(DIAS_CODIGO)
+        ]
+        filas.append({**b, 'numero': numero, 'celdas': celdas})
+    return [{'codigo': codigo, 'nombre': JORNADAS[codigo]['nombre'], 'filas': filas}]
+
+def recalcular_hrs_aula(docentes_ids, anio):
+    for docente_id in docentes_ids:
+        n = (BloqueDeClase.objects
+            .filter(usuario_id=docente_id, horario_id__anio_planificacion=anio)
+            .order_by().values('bloque_id').distinct().count()
+        )
+
+        CargaHoraria.objects.filter(usuario_id=docente_id, anio_planificacion=anio).update(hrs_aula=n)
+
+def guardar_clases(horario, curso, casillas):
+    for c in casillas:
+        BloqueDeClase.objects.create(
+            horario_id=horario,
+            usuario_id=c['carga'].usuario_id,
+            bloque_id=c['bloque'],
+            asignatura_id=c['asignatura'],
+            curso_id=curso,
+            aula_id=c['aula'],
+        )
 
 @login_required
 def ListCargasHistoricas(request):
@@ -2679,33 +2730,33 @@ def a_int(valor):
     except (TypeError, ValueError):
         return None
 
-def es_recreo(inicio, termino):
+SIN_RECREO = {'JM': {(time(15, 30), time(15, 45))}}
+
+def es_recreo(inicio, termino, jornada=None):
     # deteccion de un bloque correspondiente a recreo; detecta si dura menos de 30 min
+    if (inicio, termino) in SIN_RECREO.get(jornada, set()): 
+        return False
+    
     duracion = (datetime.combine(date.today(), termino) - datetime.combine(date.today(), inicio)).total_seconds() / 60
     return duracion < 30
 
 def obtener_bloques_por_jornada():
-    vistos = set()
-    bloques_jm, bloques_jt = [], []
+    resultado = {codigo: [] for codigo in JORNADAS}
+    vistos = {codigo: set() for codigo in JORNADAS}
 
     for b in Bloque.objects.order_by('hora_inicio', 'hora_termino'):
         clave = (b.hora_inicio, b.hora_termino)
-        if clave in vistos:
-            continue
-        vistos.add(clave)
 
-        item = {
-            'hora_inicio': b.hora_inicio,
-            'hora_termino': b.hora_termino,
-            'es_recreo': es_recreo(b.hora_inicio, b.hora_termino),
-        }
+        for codigo, j in JORNADAS.items():
+            if (j['inicio'] <= b.hora_inicio and b.hora_termino <= j['fin'] and clave not in vistos[codigo]):
+                vistos[codigo].add(clave)
 
-        if time(7, 45) <= b.hora_inicio < time(13, 30):
-            bloques_jm.append(item)
-        elif time(14, 0) <= b.hora_inicio < time(19, 0):
-            bloques_jt.append(item)
-
-    return {'JM': bloques_jm, 'JT': bloques_jt}
+                resultado[codigo].append({
+                    'hora_inicio': b.hora_inicio,
+                    'hora_termino': b.hora_termino,
+                    'es_recreo': es_recreo(b.hora_inicio, b.hora_termino, codigo),
+                })
+    return resultado
 
 @login_required
 @roles_required('root', 'Administrador', 'Director')
@@ -2805,35 +2856,34 @@ def UpdateCargaHoraria(request, pk):
             messages.success(request, 'Carga horaria actualizada correctamente.')
             return redirect('cargashorarias')
 
-    clases = (
+    clases = list(
         BloqueDeClase.objects
         .filter(usuario_id=docente, horario_id__anio_planificacion=anio)
-        .select_related('bloque_id', 'asignatura_id', 'curso_id')
+        .select_related('bloque_id', 'asignatura_id', 'curso_id', 'horario_id')
+        .order_by('pk')
     )
-
-    ocupadas = {
-        (c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino): c
-        for c in clases
-    }
 
     jornadas = []
     bloques_por_jornada = obtener_bloques_por_jornada()
 
-    for codigo_jornada, nombre in (('JM', 'Jornada de mañana'), ('JT', 'Jornada de tarde')):
-        filas, tiene_clases = [], False
+    for codigo_jornada, datos_j in JORNADAS.items():
+        ocupadas = {}
 
+        for c in clases:
+            if c.horario_id.jornada == codigo_jornada:
+                ocupadas.setdefault((c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino), c)
+
+        if not ocupadas:
+            continue
+
+        filas = []
         for cantidad, b in enumerate(bloques_por_jornada[codigo_jornada], start=1):
             celdas = [
                 ocupadas.get((DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']))
                 for n in sorted(DIAS_CODIGO)
             ]
-
-            if any(celdas):
-                tiene_clases = True
-            filas.append({**b, 'cantidad':cantidad, 'celdas':celdas})
-
-        if tiene_clases:
-            jornadas.append({'codigo_jornada':codigo_jornada, 'nombre':nombre, 'filas':filas})
+            filas.append({**b, 'cantidad': cantidad, 'celdas': celdas})
+        jornadas.append({'codigo_jornada': codigo_jornada, 'nombre': datos_j['nombre'], 'filas': filas})
 
     dias = [(1, 'Lunes'), (2, 'Martes'), (3, 'Miércoles'), (4, 'Jueves'), (5, 'Viernes')]
 
@@ -2842,7 +2892,7 @@ def UpdateCargaHoraria(request, pk):
         'docente': docente,
         'anio': anio,
         'jornadas': jornadas,
-        'total_bloques': len(clases),
+        'total_bloques': len({c.bloque_id_id for c in clases}),
         'dias': dias,
         'errores': errores,
     })
@@ -2949,10 +2999,14 @@ def UpdateHorasNoLectivas(request, pk):
 
     bloques_por_jornada = obtener_bloques_por_jornada()
 
+    flags = defaultdict(list)
+    for filas in bloques_por_jornada.values():
+        for b in filas:
+            flags[(b['hora_inicio'], b['hora_termino'])].append(b['es_recreo'])
+
     recreos = {
-        (DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino'])
-        for filas in bloques_por_jornada.values()
-        for b in filas if b.get('es_recreo')
+        (DIAS_CODIGO[n], ini, fin)
+        for (ini, fin), f in flags.items() if all(f)
         for n in DIAS_CODIGO
     }
 
@@ -2960,6 +3014,7 @@ def UpdateHorasNoLectivas(request, pk):
         BloqueDeClase.objects
         .filter(usuario_id=docente, horario_id__anio_planificacion=anio)
         .select_related('bloque_id', 'asignatura_id', 'curso_id')
+        .order_by('pk')
     )
 
     if request.method == 'POST':
@@ -3025,10 +3080,10 @@ def UpdateHorasNoLectivas(request, pk):
             messages.success(request, 'Bloque no lectivo eliminado.')
             return redirect('cargashorariasnolectivas', pk=carga.pk)
 
-    ocupadas = {
-        (c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino): c
-        for c in clases
-    }
+    ocupadas = defaultdict(list)
+    
+    for c in clases:
+        ocupadas[(c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino)].append(c)
 
     no_lectivos = {
         (n.bloque_id.dia, n.bloque_id.hora_inicio, n.bloque_id.hora_termino): n
@@ -3048,16 +3103,19 @@ def UpdateHorasNoLectivas(request, pk):
         filas = []
 
         for cantidad, b in enumerate(bloques_por_jornada[codigo_jornada], start=1):
+            if b['es_recreo']:
+                continue 
+            
             celdas = []
 
             for n in sorted(DIAS_CODIGO):
                 clave = (DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino'])
-                clase = ocupadas.get(clave)
+                clases_celda = ocupadas.get(clave)
                 no_lect = no_lectivos.get(clave)
                 bloque = bloques_db.get(clave)
 
-                if clase:
-                    celdas.append({'tipo': 'clase', 'clase': clase})
+                if clases_celda:
+                    celdas.append({'tipo': 'clase', 'clases': clases_celda})
                 elif no_lect:
                     celdas.append({'tipo': 'no_lectivo', 'no_lectivo': no_lect})
                 elif bloque:
@@ -3074,7 +3132,7 @@ def UpdateHorasNoLectivas(request, pk):
         'docente': docente,
         'anio': anio,
         'jornadas': jornadas,
-        'total_bloques': len(clases),
+        'total_bloques': len({c.bloque_id_id for c in clases}),
         'total_no_lectivos': len(no_lectivos),
         'tipos_no_lectivo': BloqueNoLectivo.HoraNoLectiva.choices,
         'dias': dias,
@@ -3264,6 +3322,146 @@ def VerDetallesHorario(request, curso, anio):
         'horario': horario,
     })
 
+def validar_casillas(casillas, anio, ids_plan, jornada, horario=None):
+    if any(c['jornada'] != jornada for c in casillas):
+        return ['Hay horas de clase que no pertenecen a la jornada seleccionada.']
+
+    errores = []
+    docentes_ids = {c['docente_id'] for c in casillas}
+
+    asignaturas_db = (
+        Asignatura.objects.select_related('nombres_asignatura_id')
+        .in_bulk({c['asignatura_id'] for c in casillas})
+    )
+
+    aulas_db = Aula.objects.in_bulk({c['aula_id'] for c in casillas})
+    docente_db = Usuario.objects.in_bulk(docentes_ids)
+
+    cargas_db = {
+        c.usuario_id.pk: c
+        for c in CargaHoraria.objects
+        .filter(usuario_id__in=docentes_ids, anio_planificacion=anio)
+        .select_related('usuario_id')
+    }
+
+    bloques_db = {
+        (b.dia, b.hora_inicio, b.hora_termino): b
+        for b in Bloque.objects.filter(hora_inicio__in={c['hora_inicio'] for c in casillas})
+    }
+
+    asig_por_docente = {
+        u.pk: {a.pk for a in u.asignatura_id.all()}
+        for u in Usuario.objects.filter(pk__in=docentes_ids).prefetch_related('asignatura_id')
+    }
+
+    datos_ok = True
+    sin_carga, vistos = set(), set()
+
+    for c in casillas:
+        c['asignatura'] = asignaturas_db.get(c['asignatura_id'])
+        c['carga'] = cargas_db.get(c['docente_id'])
+        c['bloque'] = bloques_db.get((c['dia'], c['hora_inicio'], c['hora_termino']))
+        c['aula'] = aulas_db.get(c['aula_id'])
+
+        if not c['asignatura']:
+            errores.append('Una asignatura seleccionada ya no existe.')
+            datos_ok = False
+        elif ids_plan is not None and c['asignatura_id'] not in ids_plan:
+            errores.append(f'La asignatura "{c["asignatura"].nombres_asignatura_id.nombre}" no pertenece al plan de estudio del curso.')
+            datos_ok = False
+
+        if c['docente_id'] not in docente_db:
+            errores.append('Un docente seleccionado ya no existe.')
+            datos_ok = False
+        elif c['asignatura'] and c['carga'] and c['asignatura_id'] not in asig_por_docente.get(c['docente_id'], set()):
+            errores.append(f'{c["carga"].usuario_id} no tiene asignada la asignatura {c["asignatura"].nombres_asignatura_id.nombre}.')
+            datos_ok = False
+
+        if not c['carga']:
+            sin_carga.add(c['docente_id'])
+            datos_ok = False
+
+        if not c['bloque']:
+            errores.append(f'No existe el bloque {c["dia"]} {c["hora_inicio"]:%H:%M} en la base de datos.')
+            datos_ok = False
+
+        if not c['aula']:
+            errores.append('Un aula seleccionada ya no existe.')
+            datos_ok = False
+
+        clave = (c['dia'], c['hora_inicio'], c['asignatura_id'], c['docente_id'])
+
+        if clave in vistos:
+            errores.append('Hay una asignatura repetida con el mismo docente en un mismo bloque.')
+            datos_ok = False
+        vistos.add(clave)
+
+    for d in sin_carga:
+        if d in docente_db:
+            errores.append(f'{docente_db[d]} no tiene una carga horaria para el año {anio}.')
+
+    if datos_ok:
+        otros = BloqueDeClase.objects.filter(horario_id__anio_planificacion=anio)
+        if horario:
+            otros = otros.exclude(horario_id=horario)
+
+        bloque_ids = [c['bloque'].pk for c in casillas]
+
+        # el docente puede repetirse en el mismo bloque SOLO en este curso (las casillas son de un unico curso) si choca con otro curso muestra error
+        ocupados = {
+            (e.usuario_id.pk, e.bloque_id.pk): e
+            for e in otros.filter(usuario_id__in=list(cargas_db), bloque_id__in=bloque_ids)
+            .select_related('usuario_id', 'bloque_id', 'curso_id')
+        }
+        
+        for c in casillas:
+            e = ocupados.get((c['docente_id'], c['bloque'].pk))
+            if e:
+                errores.append(
+                    f'{c["carga"].usuario_id} ya tiene clase el {c["bloque"].get_dia_display()} '
+                    f'a las {c["hora_inicio"]:%H:%M} en el curso {e.curso_id}.'
+                )
+
+        aulas_ocupadas = {
+            (e.aula_id.pk, e.bloque_id.pk): e
+            for e in otros.filter(
+                aula_id__in=[c['aula'].pk for c in casillas], bloque_id__in=bloque_ids
+            ).select_related('aula_id', 'bloque_id', 'curso_id')
+        }
+
+        for c in casillas:
+            e = aulas_ocupadas.get((c['aula'].pk, c['bloque'].pk))
+            if e:
+                errores.append(
+                    f'El aula {c["aula"]} ya está ocupada el {c["bloque"].get_dia_display()} '
+                    f'a las {c["hora_inicio"]:%H:%M} por el curso {e.curso_id}.'
+                )
+
+        errores += conflictos_no_lectivos(casillas, cargas_db)
+
+        # Horas de contrato: bloques DISTINTOS de otros horarios + bloques distintos de este
+        nuevos = defaultdict(set)
+
+        for c in casillas:
+            nuevos[c['docente_id']].add(c['bloque'].pk)
+
+        actuales = {
+            f['usuario_id']: f['n']
+            for f in otros.filter(usuario_id__in=list(nuevos))
+            .order_by().values('usuario_id')
+            .annotate(n=Count('bloque_id', distinct=True))
+        }
+
+        for docente_id, bloques in nuevos.items():
+            carga = cargas_db[docente_id]
+            total = actuales.get(docente_id, 0) + len(bloques)
+
+            if total > carga.hrs_contrato:
+                errores.append(
+                    f'{carga.usuario_id} no puede sobrepasar sus horas de contrato (Hrs de contrato: {carga.hrs_contrato:g} / Hrs asignadas: {total}).'
+                )
+    return list(dict.fromkeys(errores))
+
 @login_required
 def ListHorarios(request):
     periodo_actual = AnioPlanificacion.objects.filter(activo=True).get()
@@ -3286,35 +3484,15 @@ def ListHorarios(request):
     if curso_sel:
         horario_sel = horarios.filter(plan_de_estudio_id__curso_id=curso_sel).order_by('-anio_planificacion').first()
 
-        clases = (
-            BloqueDeClase.objects
-            .filter(curso_id=curso_sel)
-            .select_related('bloque_id', 'asignatura_id__nombres_asignatura_id', 'usuario_id', 'aula_id')
-        )
+        if horario_sel:
+            clases = (
+                BloqueDeClase.objects
+                .filter(horario_id=horario_sel)
+                .select_related('bloque_id', 'asignatura_id__nombres_asignatura_id', 'usuario_id', 'aula_id')
+                .order_by('pk')
+            )
+            jornadas = jornadas_de_horario(horario_sel, clases)
 
-        ocupadas = {
-            (c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino): c
-            for c in clases
-        }
-
-        bloques_por_jornada = obtener_bloques_por_jornada()
-
-        for codigo, nombre in (('JM', 'Jornada de mañana'), ('JT', 'Jornada de tarde')):
-            filas, tiene_clases = [], False
-
-            # numero = forloop.counter de la creación (cuenta también los recreos)
-            for numero, b in enumerate(bloques_por_jornada[codigo], start=1):
-                celdas = [
-                    ocupadas.get((DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']))
-                    for n in sorted(DIAS_CODIGO)
-                ]
-                
-                if any(celdas):
-                    tiene_clases = True
-                filas.append({**b, 'numero': numero, 'celdas': celdas})
-
-            if tiene_clases: # solo se muestran las jornadas con clases
-                jornadas.append({'codigo': codigo, 'nombre': nombre, 'filas': filas})
     periodo = None
     periodo_estado = None
     periodo_dias = 0
@@ -3344,48 +3522,57 @@ def leer_casillas(post, bloques_por_jornada):
         if not m:
             continue
 
-        jornada, fila, dia = m.group(1), int(m.group(2)), int(m.group(3))
+        jornada, fila, dia, slot = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        sufijo = f'{jornada}_{fila}_{dia}_{slot}'
         asignatura_id = post.get(clave)
-        docente_id = post.get(f'docente_{jornada}_{fila}_{dia}')
-        aula_id = post.get(f'aula_{jornada}_{fila}_{dia}') 
+        docente_id = post.get(f'docente_{sufijo}')
+        aula_id = post.get(f'aula_{sufijo}')
 
         if not (asignatura_id or docente_id or aula_id):
-            continue  # casilla vacía
+            continue
+        
         if not (asignatura_id and docente_id and aula_id):
             errores.append('Hay una casilla incompleta: falta asignatura, docente o aula.')
             continue
 
         try:
-            bloque = bloques_por_jornada[jornada][fila - 1] # forloop.counter
+            bloque = bloques_por_jornada[jornada][fila - 1]
             casillas.append({
+                'jornada': jornada,
+                'slot': slot,
                 'hora_inicio': bloque['hora_inicio'],
                 'hora_termino': bloque['hora_termino'],
                 'dia': DIAS_CODIGO[dia],
                 'asignatura_id': int(asignatura_id),
                 'docente_id': int(docente_id),
-                'aula_id': int(aula_id),  
+                'aula_id': int(aula_id),
             })
         except (IndexError, KeyError, ValueError):
             errores.append('Se recibió una casilla con una posición inválida.')
 
+    casillas.sort(key=lambda c: c['slot'])
     return casillas, errores
 
 def restaurar_casillas(post):
-    restauradas = [] # Devuelve las casillas del POST para repintarlas tras un error
+    restauradas = []
+
     for clave in post:
         m = PATRON_CASILLA.match(clave)
         if not m:
             continue
-        jornada, fila, dia = m.groups()
+
+        jornada, fila, dia, slot = m.groups()
+        sufijo = f'{jornada}_{fila}_{dia}_{slot}'
         asignatura = post.get(clave)
-        docente = post.get(f'docente_{jornada}_{fila}_{dia}')
-        aula = post.get(f'aula_{jornada}_{fila}_{dia}')  
+        docente = post.get(f'docente_{sufijo}')
+        aula = post.get(f'aula_{sufijo}')
+
         if asignatura and docente:
             restauradas.append({
-                'clave': f'{jornada}_{fila}_{dia}',
+                'clave': sufijo,
                 'asignatura': asignatura,
                 'docente': docente,
-                'aula': aula, 
+                'aula': aula,
             })
     return restauradas
 
@@ -3412,7 +3599,7 @@ def datos_para_horario(anio):
             .filter(horario_id__anio_planificacion=anio)
             .order_by()
             .values('usuario_id')
-            .annotate(n=Count('id'))
+            .annotate(n=Count('bloque_id', distinct=True))
         )
     }
 
@@ -3479,6 +3666,11 @@ def CreateHorario(request): # Pendiente: validar asignaturas asignadas en bloque
             'plan': [], 'casillas': []
         }
 
+        jornada = request.POST.get('jornada', '')
+
+        if jornada not in JORNADAS:
+            errores['casillas'].append('Seleccione una jornada válida.')
+
         # Curso (plan de estudio)
         curso = Curso.objects.filter(pk=a_int(request.POST.get('curso_id'))).first()
         plan = None
@@ -3498,168 +3690,22 @@ def CreateHorario(request): # Pendiente: validar asignaturas asignadas en bloque
             ).exists():
                 errores['plan'].append(f'El curso {curso} ya tiene un horario para el año {anio}.')
 
-        # Casillas
         casillas, errores_casillas = leer_casillas(request.POST, bloques_por_jornada)
         errores['casillas'] += errores_casillas
         if not casillas:
             errores['casillas'].append('Asigne al menos una hora de clase.')
-
-        if casillas:
-            asignaturas_db = (
-                Asignatura.objects
-                .select_related('nombres_asignatura_id')
-                .in_bulk({c['asignatura_id'] for c in casillas})
-            )
-            aulas_db = Aula.objects.in_bulk({c['aula_id'] for c in casillas}) 
-
-            # solo cargas del año del horario
-            cargas_db = {
-                c.usuario_id.pk: c
-                for c in CargaHoraria.objects
-                .filter(
-                    usuario_id__in={c['docente_id'] for c in casillas},
-                    anio_planificacion=anio,
-                )
-                .select_related('usuario_id')
-            }
-
-            bloques_db = {
-                (b.dia, b.hora_inicio, b.hora_termino): b
-                for b in Bloque.objects.filter(hora_inicio__in={c['hora_inicio'] for c in casillas})
-            }
-
-            datos_ok = True
-            docentes_sin_cargas = set()
-            docente_db = Usuario.objects.in_bulk({c['docente_id'] for c in casillas})
-
-            asig_por_docente = {
-                u.pk: {a.pk for a in u.asignatura_id.all()}
-                for u in Usuario.objects.filter(pk__in={c['docente_id'] for c in casillas}).prefetch_related('asignatura_id')
-            }
-
-            for c in casillas:
-                c['asignatura'] = asignaturas_db.get(c['asignatura_id'])
-                c['carga'] = cargas_db.get(c['docente_id'])
-                c['bloque'] = bloques_db.get((c['dia'], c['hora_inicio'], c['hora_termino']))
-                c['aula'] = aulas_db.get(c['aula_id'])
-
-                if not c['asignatura']:
-                    errores['casillas'].append('Una asignatura seleccionada ya no existe.')
-                    datos_ok = False
-                elif ids_plan is not None and c['asignatura_id'] not in ids_plan:
-                    errores['casillas'].append(f'La asignatura "{c["asignatura"].nombres_asignatura_id.nombre}" no pertenece al plan de estudio del curso.')
-                    datos_ok = False
-
-                if c['asignatura'] and c['carga'] and c['asignatura_id'] not in asig_por_docente.get(c['docente_id'], set()):
-                    errores['casillas'].append(
-                        f'{c["carga"].usuario_id} no tiene asignada la asignatura {c["asignatura"].nombres_asignatura_id.nombre}.'
-                    )
-                    datos_ok = False
-
-                if not c['carga']: 
-                    docentes_sin_cargas.add(c['docente_id'])
-                    datos_ok = False
-
-                if not c['bloque']:
-                    errores['casillas'].append(f'No existe el bloque {c["dia"]} {c["hora_inicio"]:%H:%M} en la base de datos.')
-                    datos_ok = False
-
-                if not c['aula']:
-                    errores['casillas'].append('Un aula seleccionada ya no existe.')
-                    datos_ok = False
-
-            for d in docentes_sin_cargas:
-                docente = docente_db.get(d)
-                errores['casillas'].append(f'{docente} no tiene una carga horaria para el año {anio}.')
-
-            if datos_ok:
-                existentes = ( # deteccion de conflicto si el docente ya tiene clase en ese bloque ese mismo año (en otro curso)
-                    BloqueDeClase.objects.filter(
-                        usuario_id__in=list(cargas_db),
-                        bloque_id__in=[c['bloque'].pk for c in casillas],
-                        horario_id__anio_planificacion=anio,
-                    ).select_related('usuario_id', 'bloque_id', 'curso_id')
-                )
-
-                ocupados = {
-                    (e.usuario_id.pk, e.bloque_id.pk): e for e in existentes
-                }
-
-                for c in casillas:
-                    e = ocupados.get((c['docente_id'], c['bloque'].pk))
-                    if e:
-                        errores['casillas'].append(
-                            f'{c["carga"].usuario_id} ya tiene clase el {c["bloque"].get_dia_display()} '
-                            f'a las {c["hora_inicio"]:%H:%M} en el curso {e.curso_id}.'
-                        )
-
-                aulas_ocupadas = {
-                    (e.aula_id.pk, e.bloque_id.pk): e
-                    for e in BloqueDeClase.objects.filter(
-                        aula_id__in=[c['aula'].pk for c in casillas],
-                        bloque_id__in=[c['bloque'].pk for c in casillas],
-                        horario_id__anio_planificacion=anio,
-                    ).select_related('aula_id', 'bloque_id', 'curso_id')
-                }
-
-                for c in casillas:
-                    e = aulas_ocupadas.get((c['aula'].pk, c['bloque'].pk))
-                    if e:
-                        errores['casillas'].append(
-                            f'El aula {c["aula"]} ya está ocupada el {c["bloque"].get_dia_display()} '
-                            f'a las {c["hora_inicio"]:%H:%M} por el curso {e.curso_id}.'
-                        )
-
-                errores['casillas'] += conflictos_no_lectivos(casillas, cargas_db)
-
-                # Horas de contrato: bloques del mismo año ya registrados + nuevos <= contrato
-                nuevos = Counter(c['docente_id'] for c in casillas)
-                actuales = dict(
-                    BloqueDeClase.objects.filter(
-                        usuario_id__in=list(nuevos),
-                        horario_id__anio_planificacion=anio,
-                    )
-                    .values_list('usuario_id')
-                    .annotate(n=Count('id'))
-                )
-
-                for docente_id, n in nuevos.items():
-                    carga = cargas_db[docente_id]
-                    total = actuales.get(docente_id, 0) + n
-
-                    if total > carga.hrs_contrato:
-                        errores['casillas'].append(
-                            f'{carga.usuario_id} no puede sobrepasar sus horas de contrato '
-                            f'(Hrs de contrato: {carga.hrs_contrato:g} / Hrs asignadas: {total}).'
-                        )
+        elif jornada in JORNADAS:
+            errores['casillas'] += validar_casillas(casillas, anio, ids_plan, jornada)
 
         if not any(errores.values()):
             with transaction.atomic():
                 horario = Horario.objects.create(
                     plan_de_estudio_id=plan,
                     anio_planificacion=anio,
+                    jornada=jornada,
                 )
-
-                for c in casillas:
-                    BloqueDeClase.objects.create(
-                        horario_id=horario,
-                        usuario_id=c['carga'].usuario_id,
-                        bloque_id=c['bloque'],
-                        asignatura_id=c['asignatura'],
-                        curso_id=curso,
-                        aula_id=c['aula'],
-                    )
-
-                # actualizar hrs_aula de la carga horaria docente del año seleccionado
-                for docente_id in {c['docente_id'] for c in casillas}:
-                    CargaHoraria.objects.filter(
-                        usuario_id=docente_id, anio_planificacion=anio
-                    ).update(
-                        hrs_aula=BloqueDeClase.objects.filter(
-                            usuario_id=docente_id,
-                            horario_id__anio_planificacion=anio,
-                        ).count()
-                    )
+                guardar_clases(horario, curso, casillas)
+                recalcular_hrs_aula({c['docente_id'] for c in casillas}, anio)
 
             messages.success(request, 'Horario creado correctamente.')
             return redirect('horarios')
@@ -3685,38 +3731,42 @@ def CreateHorario(request): # Pendiente: validar asignaturas asignadas en bloque
     })
 
 def casillas_de_horario(horario, bloques_por_jornada):
-    # Convierte los BloqueDeClase guardados al formato que usa el repintado de casillas 
-    posiciones = {}
-    for jornada, lista in bloques_por_jornada.items():
-        for fila, b in enumerate(lista, start=1): # fila = forloop.counter de la tabla
-            posiciones[(b['hora_inicio'], b['hora_termino'])] = (jornada, fila)
+    jornada = horario.jornada
+
+    posiciones = {
+        (b['hora_inicio'], b['hora_termino']): fila
+        for fila, b in enumerate(bloques_por_jornada[jornada], start=1)
+    }
 
     dia_num = {codigo: n for n, codigo in DIAS_CODIGO.items()}
-    previas, jornadas = [], set()
-    clases = BloqueDeClase.objects.filter(horario_id=horario).select_related('bloque_id')
+    usados = defaultdict(int)
+    previas = []
+
+    clases = (
+        BloqueDeClase.objects.filter(horario_id=horario)
+        .select_related('bloque_id').order_by('pk')
+    )
 
     for c in clases:
-        pos = posiciones.get((c.bloque_id.hora_inicio, c.bloque_id.hora_termino))
-        if not pos:
+        fila = posiciones.get((c.bloque_id.hora_inicio, c.bloque_id.hora_termino))
+
+        if not fila:
             continue
-        jornada, fila = pos
 
-        jornadas.add(jornada)
+        dia = dia_num[c.bloque_id.dia]
+        slot = usados[(fila, dia)]
+        usados[(fila, dia)] += 1
 
+        if slot >= MAX_CLASES_POR_BLOQUE:
+            continue
+        
         previas.append({
-            'clave': f'{jornada}_{fila}_{dia_num[c.bloque_id.dia]}',
+            'clave': f'{jornada}_{fila}_{dia}_{slot}',
             'asignatura': c.asignatura_id_id,
             'docente': c.usuario_id_id,
-            'aula': c.aula_id_id,  
+            'aula': c.aula_id_id,
         })
-
-    if jornadas == {'JM', 'JT'}:
-        jornada_sel = 'AMBAS'
-    elif jornadas == {'JT'}:
-        jornada_sel = 'JT'
-    else:
-        jornada_sel = 'JM'
-    return previas, jornada_sel
+    return previas, jornada
 
 @login_required
 @roles_required('root', 'Administrador', 'Director')
@@ -3734,176 +3784,44 @@ def UpdateHorario(request, pk): # Pendiente: validar asignaturas asignadas en bl
 
     if request.method == 'POST':
         errores = {'casillas': []}
-        aula_sel = request.POST.get('aula_id', '')
-        jornada_sel = request.POST.get('jornada', jornada_sel)
         previas = restaurar_casillas(request.POST)
+
+        jornada_sel = request.POST.get('jornada', '')
+
+        if jornada_sel not in JORNADAS:
+            errores['casillas'].append('Seleccione una jornada válida.')
+            jornada_sel = horario.jornada
 
         if anio is None:
             errores['casillas'].append('Este horario no tiene año de planificación.')
 
-        # Casillas
         ids_plan = set(
             PlanDeEstudio.objects.filter(curso_id=curso).values_list('asignatura_id', flat=True)
         )
+
         casillas, errores_casillas = leer_casillas(request.POST, bloques_por_jornada)
         errores['casillas'] += errores_casillas
+
         if not casillas:
             errores['casillas'].append('Asigne al menos una hora de clase.')
-
-        if casillas and anio is not None:
-            asignaturas_db = (
-                Asignatura.objects
-                .select_related('nombres_asignatura_id')
-                .in_bulk({c['asignatura_id'] for c in casillas})
+        elif anio is not None and not errores['casillas']:
+            errores['casillas'] += validar_casillas(
+                casillas, anio, ids_plan, jornada_sel, horario=horario
             )
-            aulas_db = Aula.objects.in_bulk({c['aula_id'] for c in casillas})
-            docente_db = Usuario.objects.in_bulk({c['docente_id'] for c in casillas})
-
-            cargas_db = {
-                c.usuario_id.pk: c
-                for c in CargaHoraria.objects
-                .filter(
-                    usuario_id__in={c['docente_id'] for c in casillas},
-                    anio_planificacion=anio,
-                )
-                .select_related('usuario_id')
-            }
-
-            bloques_db = {
-                (b.dia, b.hora_inicio, b.hora_termino): b
-                for b in Bloque.objects.filter(hora_inicio__in={c['hora_inicio'] for c in casillas})
-            }
-
-            asig_por_docente = {
-                u.pk: {a.pk for a in u.asignatura_id.all()}
-                for u in Usuario.objects.filter(pk__in={c['docente_id'] for c in casillas}).prefetch_related('asignatura_id')
-            }
-
-            datos_ok = True
-            docentes_sin_cargas = set()
-            
-            for c in casillas:
-                c['asignatura'] = asignaturas_db.get(c['asignatura_id'])
-                c['carga'] = cargas_db.get(c['docente_id'])
-                c['bloque'] = bloques_db.get((c['dia'], c['hora_inicio'], c['hora_termino']))
-                c['aula'] = aulas_db.get(c['aula_id'])
-
-                if not c['asignatura']:
-                    errores['casillas'].append('Una asignatura seleccionada ya no existe.')
-                    datos_ok = False
-                elif c['asignatura_id'] not in ids_plan:
-                    errores['casillas'].append(f'La asignatura "{c["asignatura"].nombres_asignatura_id.nombre}" no pertenece al plan de estudio del curso.')
-                    datos_ok = False
-
-                if c['asignatura'] and c['carga'] and c['asignatura_id'] not in asig_por_docente.get(c['docente_id'], set()):
-                    errores['casillas'].append(
-                        f'{c["carga"].usuario_id} no tiene asignada la asignatura {c["asignatura"].nombres_asignatura_id.nombre}.'
-                    )
-                    datos_ok = False
-
-                if not c['carga']:
-                    errores['casillas'].append(f'Un docente seleccionado no tiene carga horaria para el año {anio}.')
-                    datos_ok = False
-
-                if not c['bloque']:
-                    errores['casillas'].append(f'No existe el bloque {c["dia"]} {c["hora_inicio"]:%H:%M} en la base de datos.')
-                    datos_ok = False
-                    
-            for d in docentes_sin_cargas:
-                errores['casillas'].append(f'{docente_db.get(d)} no tiene una carga horaria para el año {anio}.')
-
-            if datos_ok:
-                # Conflicto de docente: se ignoran las clases de ESTE horario, porque se van a reemplazar
-                existentes = (
-                    BloqueDeClase.objects.filter(
-                        usuario_id__in=list(cargas_db),
-                        bloque_id__in=[c['bloque'].pk for c in casillas],
-                        horario_id__anio_planificacion=anio,
-                    )
-                    .exclude(horario_id=horario)
-                    .select_related('usuario_id', 'bloque_id', 'curso_id')
-                )
-                ocupados = {(e.usuario_id.pk, e.bloque_id.pk): e for e in existentes}
-
-                for c in casillas:
-                    e = ocupados.get((c['docente_id'], c['bloque'].pk))
-                    if e:
-                        errores['casillas'].append(
-                            f'{c["carga"].usuario_id} ya tiene clase el {c["bloque"].get_dia_display()} '
-                            f'a las {c["hora_inicio"]:%H:%M} en el curso {e.curso_id}.'
-                        )
-
-                aulas_ocupadas = {
-                    (e.aula_id.pk, e.bloque_id.pk): e
-                    for e in BloqueDeClase.objects.filter(
-                        aula_id__in=[c['aula'].pk for c in casillas],
-                        bloque_id__in=[c['bloque'].pk for c in casillas],
-                        horario_id__anio_planificacion=anio,
-                    )
-                    .exclude(horario_id=horario)
-                    .select_related('aula_id', 'bloque_id', 'curso_id')
-                }
-
-                for c in casillas:
-                    e = aulas_ocupadas.get((c['aula'].pk, c['bloque'].pk))
-                    if e:
-                        errores['casillas'].append(
-                            f'El aula {c["aula"]} ya está ocupada el {c["bloque"].get_dia_display()} '
-                            f'a las {c["hora_inicio"]:%H:%M} por el curso {e.curso_id}.'
-                        )
-
-                errores['casillas'] += conflictos_no_lectivos(casillas, cargas_db)
-
-                # Horas de contrato: bloques de otros horarios del año + los de este horario <= contrato
-                nuevos = Counter(c['docente_id'] for c in casillas)
-
-                actuales = {
-                    fila['usuario_id']: fila['n']
-                    for fila in (
-                        BloqueDeClase.objects
-                        .filter(usuario_id__in=list(nuevos), horario_id__anio_planificacion=anio)
-                        .exclude(horario_id=horario)
-                        .order_by()
-                        .values('usuario_id')
-                        .annotate(n=Count('id'))
-                    )
-                }
-
-                for docente_id, n in nuevos.items():
-                    carga = cargas_db[docente_id]
-                    total = actuales.get(docente_id, 0) + n
-                    if total > carga.hrs_contrato:
-                        errores['casillas'].append(
-                            f'{carga.usuario_id} no puede sobrepasar sus horas de contrato '
-                            f'({carga.hrs_contrato:g}): quedaría con {total} bloques.'
-                        )
 
         if not any(errores.values()):
             with transaction.atomic():
-                # docentes que tenían clases antes de editar (sus horas también cambian)
                 docentes_previos = set(
-                    BloqueDeClase.objects.filter(horario_id=horario).values_list('usuario_id', flat=True)
+                    BloqueDeClase.objects.filter(horario_id=horario)
+                    .values_list('usuario_id', flat=True)
                 )
 
                 BloqueDeClase.objects.filter(horario_id=horario).delete()
-                for c in casillas:
-                    BloqueDeClase.objects.create(
-                        horario_id=horario,
-                        usuario_id=c['carga'].usuario_id,
-                        bloque_id=c['bloque'],
-                        asignatura_id=c['asignatura'],
-                        curso_id=curso,
-                        aula_id=c['aula'],  
-                    )
-
-                for docente_id in docentes_previos | {c['docente_id'] for c in casillas}:
-                    CargaHoraria.objects.filter(
-                        usuario_id=docente_id, anio_planificacion=anio
-                    ).update(
-                        hrs_aula=BloqueDeClase.objects.filter(
-                            usuario_id=docente_id, horario_id__anio_planificacion=anio
-                        ).count()
-                    )
+                guardar_clases(horario, curso, casillas)
+                
+                horario.jornada = jornada_sel
+                horario.save(update_fields=['jornada'])
+                recalcular_hrs_aula(docentes_previos | {c['docente_id'] for c in casillas}, anio)
 
             messages.success(request, 'Horario actualizado correctamente.')
             return redirect(f"{reverse('horarios')}?curso={curso.pk}")
