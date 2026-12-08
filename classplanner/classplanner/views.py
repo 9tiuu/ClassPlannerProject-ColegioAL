@@ -1545,8 +1545,11 @@ class DeleteAula(DeleteView):
     context_object_name = 'aula'
 
     def form_valid(self, form):
-        messages.success(self.request, '¡Aula eliminada con éxito!')
-        return super().form_valid(form)
+            if BloqueDeClase.objects.filter(aula_id=self.object).exists():
+                messages.error(self.request, 'No se puede eliminar el aula porque tiene bloques de clase asignados.')
+                return redirect(self.get_success_url())
+            messages.success(self.request, '¡Aula eliminada con éxito!')
+            return super().form_valid(form)
 
 # ----------------------------------- # ESTUDIANTES
 
@@ -2549,7 +2552,7 @@ def UpdatePlanDeEstudio(request, pk=None):
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
-def UpdatePlanDeEstudioForm(request, pk=None): # hacer validacion hrs plan curso >= total horas ingresadas (solo está en pde.js)
+def UpdatePlanDeEstudioForm(request, pk): 
     curso = Curso.objects.get(pk=pk)
     planes = request.POST.getlist('pde_id')
     horas = request.POST.getlist('hrs_asignatura')
@@ -2590,11 +2593,18 @@ def UpdatePlanDeEstudioForm(request, pk=None): # hacer validacion hrs plan curso
 
                 item_form = PlanDeEstudioUpdateForm({
                     'curso_id': curso.pk,
-                    'hrs_asignatura': hrs,
+                    'hrs_asignatura': float(hrs),
                     'asignatura_id': asignatura_id,
                 })
 
                 if not item_form.is_valid():
+                    print("--- not item_form.is_valid() ---", item_form.as_ul())
+                    print("curso_id: ",curso.pk,"hrs_asignatura: ",hrs,"asignatura_id: ",asignatura_id)
+                    
+                    horas = request.POST.getlist('hrs_asignatura')  
+                    asignaturas = request.POST.getlist('asignatura_id')
+                    print(horas,"\n",asignaturas)
+
                     item_form.add_error(None, 'Datos inválidos.')
                     return render(
                         request,
@@ -2609,15 +2619,15 @@ def UpdatePlanDeEstudioForm(request, pk=None): # hacer validacion hrs plan curso
                         hrs_asignatura=item_form.cleaned_data['hrs_asignatura'],
                         asignatura_id=item_form.cleaned_data['asignatura_id'],
                     )
-                    if not float(nuevoPlan.hrs_asignatura) < 1:
+                    if not float(nuevoPlan.hrs_asignatura) < 0.5:
                         planesCreate.append(nuevoPlan)
-                elif float(hrs) < 1:
+                elif float(hrs) < 0.5:
                     planesDelete.append(plan)
                 else:
                     plan.hrs_asignatura = item_form.cleaned_data['hrs_asignatura']
                     plan.asignatura_id = item_form.cleaned_data['asignatura_id']
 
-                    if not float(hrs) < 1:
+                    if not float(hrs) < 0.5:
                         planesUpdate.append(plan)
 
             with transaction.atomic():
@@ -2645,7 +2655,7 @@ def UpdatePlanDeEstudioForm(request, pk=None): # hacer validacion hrs plan curso
             return response
         
     elif request.method == 'GET':
-        form = PlanDeEstudioCreateForm()
+        form = PlanDeEstudioUpdateForm()
 
     if request.method == 'POST' and form.errors:
         return render(

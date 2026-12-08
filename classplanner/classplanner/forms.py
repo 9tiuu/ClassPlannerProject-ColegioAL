@@ -531,7 +531,7 @@ class PlanDeEstudioUpdateForm(forms.ModelForm):
         self.fields['asignatura_id'].queryset = Asignatura.objects.filter(
             is_active=True
         )
-        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
         periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
         self.fields['curso_id'].queryset = Curso.objects.exclude(
             pk__in=list(periodos_anteriores.values_list('pk', flat=True))

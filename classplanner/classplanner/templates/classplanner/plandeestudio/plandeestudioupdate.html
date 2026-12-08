@@ -49,14 +49,15 @@
                     </div>
                 </div>
                 
-                
-                <div id="error-msg" class="flex items-center justify-between mx-2">
-                    {% include 'classplanner/plandeestudio/plandeestudioformerror.html' %}
+                <div class="flex items-center justify-between gap-5">
+                    <div id="error-msg" class="md:w-full">
+                        {% include 'classplanner/plandeestudio/plandeestudioformerror.html' %}
+                    </div>
                     <div id="crear-plan">
                         <button type="submit"
                         disabled
                         id="submit-all"
-                        class="shadow-lg p-3.5 mb-4 bg-blue-600 hover:bg-blue-800 text-white font-semibold rounded disabled:opacity-70 disabled:cursor-not-allowed transition duration-200"
+                        class="shadow-lg md:w-full md:text-nowrap p-3.5 mb-4 bg-blue-600 hover:bg-blue-800 text-white font-semibold rounded disabled:opacity-70 disabled:cursor-not-allowed transition duration-200"
                         >Confirmar cambios</button>
                     </div>
                 </div>
