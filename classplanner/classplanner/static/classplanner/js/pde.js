@@ -1,7 +1,34 @@
 const divPlan = document.getElementById("plan-div");
 const crearPlan = document.getElementById("crear-plan");
 const errorClasses = "bg-red-100 dark:bg-red-900 p-4 mb-4 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200";
-const getPlanForms = () => document.querySelectorAll("#plan-form > form");
+const getPlanForms = () => document.querySelectorAll("#plan-form > [data-plan-course]");
+window.collectCoursePlanData = () => ({
+    planes: JSON.stringify(Array.from(getPlanForms()).map(form => {
+        const asignaturas = Array.from(form.querySelectorAll("[name='asignatura_id']"));
+        const horas = Array.from(form.querySelectorAll("[name='hrs_asignatura']"));
+        return {
+            curso_id: form.querySelector("[name='curso_id']")?.value ?? "",
+            asignaturas: asignaturas.map((asignatura, index) => ({
+                asignatura_id: asignatura.value,
+                hrs_asignatura: horas[index]?.value ?? "",
+            })),
+        };
+    })),
+});
+document.addEventListener("click", event => {
+    if (!(event.target instanceof Element)) return;
+    const submitButton = event.target.closest("#submit-all");
+    if (!submitButton) return;
+
+    const payloadInput = document.getElementById("planes-payload");
+    if (!payloadInput) {
+        console.error("No se encontró el campo de datos de planes; se cancela el envío.");
+        event.stopImmediatePropagation();
+        return;
+    }
+
+    payloadInput.value = window.collectCoursePlanData().planes;
+}, true);
 const getCheckedAsignaturas = () => {
     const asignaturasSelect = document.getElementById("asignaturas-select");
     return asignaturasSelect
@@ -37,7 +64,6 @@ const setErrors = (error) => { // ver posibilidad de crear lista para mostrar +1
     if (!error) {
         errorBox.className = ""
     } else {
-        console.log("!errorBox.querySelector(p): ",!errorBox.querySelector("p"))
         errorBox.className = errorClasses
     }
     errorBox.replaceChildren(p);
@@ -137,6 +163,11 @@ const inputTrigger = () => {
     } else if (planForms.some(form => !form.querySelector("[name='curso_id']")?.value)) {
         setErrors("Seleccione cursos");
         btnCrearIsDisabled = true;
+    } else if (new Set(
+        planForms.map(form => form.querySelector("[name='curso_id']").value)
+    ).size !== planForms.length) {
+        setErrors("No puede crear 2 planes de estudio para un mismo curso");
+        btnCrearIsDisabled = true;
     } else if (planForms.some(form => {
         const horasInputs = Array.from(form.querySelectorAll("[name='hrs_asignatura']"));
         return horasInputs.length !== checkedAsignaturas.length
@@ -145,6 +176,7 @@ const inputTrigger = () => {
         setErrors("Existen asignaturas sin horas asignadas");
         btnCrearIsDisabled = true;
     } else {
+        btnCrearIsDisabled = false;
         planForms.some(form => {
             const horasInputs = Array.from(form.querySelectorAll("[name='hrs_asignatura']"));
             let total = 0
@@ -160,7 +192,6 @@ const inputTrigger = () => {
                 setErrors("El total de horas semanales no puede ser 0");
                 return btnCrearIsDisabled = true;
             } else if (horasForm > horasCurso) {
-                console.log("horasForm:",horasForm,horasCurso)
                 setErrors("El total excede el límite de horas del plan");
                 return btnCrearIsDisabled = true;
             } else {

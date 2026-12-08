@@ -2,8 +2,6 @@ from datetime import date, datetime, time
 from html import escape
 from io import BytesIO
 from pathlib import Path
-import colorsys
-import random
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import reportlab
@@ -27,7 +25,7 @@ from reportlab.platypus import (
     TableStyle as PDFTableStyle,
 )
 
-from classplanner.models import Bloque, BloqueNoLectivo, Asignatura
+from classplanner.models import Bloque, BloqueNoLectivo
 from core.middleware import constants
 from django.contrib import messages
 from django.shortcuts import redirect
@@ -128,6 +126,13 @@ def _build_jornada_table_data(jornada, bloques, clases, no_lectivos=()):
             bloque.hora_termino,
         )
         clases_por_casilla.setdefault(clave, []).append(clase)
+    for clases_casilla in clases_por_casilla.values():
+        clases_casilla.sort(
+            key=lambda clase: (
+                clase.asignatura_id.ident,
+                str(clase.curso_id),
+            )
+        )
 
     no_lectivos_por_casilla = {}
     for no_lectivo in no_lectivos_jornada:
@@ -152,16 +157,17 @@ def _build_jornada_table_data(jornada, bloques, clases, no_lectivos=()):
             clases_casilla = clases_por_casilla.get(clave, [])
             no_lectivos_casilla = no_lectivos_por_casilla.get(clave, [])
             contenidos = [
-                f'{clase.asignatura_id.ident}\n{clase.curso_id}'
+                (clase.asignatura_id.ident, str(clase.curso_id))
                 for clase in clases_casilla
             ]
             contenidos.extend(
-                f'{no_lectivo.tipo_hora}\n{no_lectivo.get_tipo_hora_display()}'
+                (
+                    no_lectivo.tipo_hora,
+                    no_lectivo.get_tipo_hora_display(),
+                )
                 for no_lectivo in no_lectivos_casilla
             )
-            fila.append(
-                '\n'.join(contenidos)
-            )
+            fila.append(contenidos or '')
         filas.append(fila)
     return filas
 
@@ -187,6 +193,8 @@ def _crear_tabla_jornada(
     if datos is None:
         return None
 
+    ancho_bloque = 96
+    ancho_dia = (ancho - ancho_bloque) / len(DIAS)
     filas = []
     for indice, fila in enumerate(datos):
         fila_parrafos = []
@@ -195,18 +203,50 @@ def _crear_tabla_jornada(
                 estilos['bloque'] if columna == 0 else estilos['celda']
             )
             if indice and columna and valor and valor != 'Recreo':
-                lineas = valor.split('\n')
-                contenido = '<b>{}</b><br/>{}'.format(
-                    escape(lineas[0]),
-                    '<br/>'.join(escape(linea) for linea in lineas[1:]),
-                )
-                fila_parrafos.append(Paragraph(contenido, estilos['celda']))
+                contenidos = [
+                    Paragraph(
+                        '<b>{}</b><br/>{}'.format(
+                            escape(asignatura),
+                            escape(curso),
+                        ),
+                        estilos['celda'],
+                    )
+                    for asignatura, curso in valor
+                ]
+                if len(contenidos) == 1:
+                    fila_parrafos.append(contenidos[0])
+                else:
+                    celda_dividida = PDFTable(
+                        [contenidos],
+                        colWidths=[
+                            (ancho_dia - 10) / len(contenidos)
+                        ] * len(contenidos),
+                        hAlign='LEFT',
+                    )
+                    celda_dividida.setStyle(
+                        PDFTableStyle(
+                            [
+                                (
+                                    'LINEBEFORE',
+                                    (1, 0),
+                                    (-1, -1),
+                                    0.5,
+                                    COLORES['borde'],
+                                ),
+                                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                                ('LEFTPADDING', (0, 0), (-1, -1), 2),
+                                ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+                                ('TOPPADDING', (0, 0), (-1, -1), 0),
+                                ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+                            ]
+                        )
+                    )
+                    fila_parrafos.append(celda_dividida)
             else:
                 fila_parrafos.append(_paragraph(valor, estilo))
         filas.append(fila_parrafos)
 
-    ancho_bloque = 96
-    ancho_dia = (ancho - ancho_bloque) / len(DIAS)
     tabla = PDFTable(
         filas,
         colWidths=[ancho_bloque] + [ancho_dia] * len(DIAS),
@@ -503,15 +543,6 @@ def exportar_cargas(
         }
     )
 
-# Para tener exportaciones históricas por docente
-#    docente = sorted(
-#        {
-#            '_'+str(carga.usuario_id)
-#            for carga in cargas_exportadas
-#            if len(cargas_exportadas) == 1
-#        }
-#    ) or ''
-
     anio_archivo = '-'.join(anios) or 'sin-anio'
 
     nombre_archivo = f'CargaHoraria_{anio_archivo}.pdf'
@@ -573,11 +604,6 @@ DIAS_HORARIO = (
     ('X', 'Miércoles'),
     ('J', 'Jueves'),
     ('V', 'Viernes'),
-)
-
-asign_list = Asignatura.objects.all()
-COLORES_ASIGNATURAS = (
-    (a.nombres_asignatura_id.nombre, a.color) for a in asign_list
 )
 
 def _build_horario_table_data(bloques, clases, jornada):
@@ -644,26 +670,16 @@ def _build_horario_table_data(bloques, clases, jornada):
 
 
 def _colores_asignaturas(clases):
-    asignaturas = {
-        clase.asignatura_id_id: str(clase.asignatura_id.nombres_asignatura_id).encode()
-        for clase in clases
-    }
-    ordenadas = sorted(asignaturas.items(), key=lambda item: (item[1], item[0]))
-
     def con_opacidad(color, opacidad=0.4):
         color.alpha = opacidad
         return color
 
-    colores_por_nombre = {
-        str(nombre).encode(): con_opacidad(colors.HexColor(color))
-        for nombre, color in COLORES_ASIGNATURAS
-    }
     return {
-        asignatura_id: colores_por_nombre.get(nombre)
-        or con_opacidad(
-            colors.Color(*colorsys.hsv_to_rgb(random.random(), 0.3, 0.95))
-        )
-        for indice, (asignatura_id, nombre) in enumerate(ordenadas)
+        asignatura_id: con_opacidad(colors.HexColor(color))
+        for asignatura_id, color in {
+            clase.asignatura_id_id: clase.asignatura_id.color
+            for clase in clases
+        }.items()
     }
 
 
@@ -687,6 +703,7 @@ def _crear_tabla_horario(
 
     filas_pdf = []
     coordenadas_color = []
+    celdas_asignaturas_compartidas = []
     for indice_fila, fila in enumerate(filas_datos):
         if fila['tipo'] == 'encabezado':
             filas_pdf.append(
@@ -727,7 +744,7 @@ def _crear_tabla_horario(
                     docente = carga_docente.usuario_id
                 nombre_docente = str(docente) if docente else ''
                 aula = clase.aula_id.nombre if clase.aula_id else ''
-                contenidos.append(
+                contenido = (
                     '<b>{}</b><br/><font size="6.5">'
                     'Prof.: {}<br/>Aula: {}</font>'.format(
                         escape(str(asignatura.nombres_asignatura_id)),
@@ -735,16 +752,49 @@ def _crear_tabla_horario(
                         escape(str(aula)),
                     )
                 )
-                coordenadas_color.append(
+                contenidos.append(
                     (
-                        indice_dia,
-                        indice_fila,
+                        Paragraph(contenido, estilos['asignatura']),
                         colores_asignaturas[clase.asignatura_id_id],
                     )
                 )
-            celdas_pdf.append(
-                Paragraph('<br/><br/>'.join(contenidos), estilos['asignatura'])
-            )
+
+            if len(contenidos) == 1:
+                contenido, color_fondo = contenidos[0]
+                celdas_pdf.append(contenido)
+                coordenadas_color.append(
+                    (indice_dia, indice_fila, color_fondo)
+                )
+            else:
+                celdas_asignaturas_compartidas.append(
+                    (indice_dia, indice_fila)
+                )
+                tabla_asignaturas = PDFTable(
+                    [[contenido] for contenido, _ in contenidos],
+                    colWidths=[anchos[indice_dia]],
+                    hAlign='LEFT',
+                )
+                estilos_asignaturas = [
+                    ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                    ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                    ('LEFTPADDING', (0, 0), (-1, -1), 4),
+                    ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+                    ('TOPPADDING', (0, 0), (-1, -1), 3),
+                    ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+                ]
+                for indice_contenido, (_, color_fondo) in enumerate(contenidos):
+                    estilos_asignaturas.append(
+                        (
+                            'BACKGROUND',
+                            (0, indice_contenido),
+                            (0, indice_contenido),
+                            color_fondo,
+                        )
+                    )
+                tabla_asignaturas.setStyle(
+                    PDFTableStyle(estilos_asignaturas)
+                )
+                celdas_pdf.append(tabla_asignaturas)
         filas_pdf.append(celdas_pdf)
 
     tabla = PDFTable(
@@ -770,6 +820,13 @@ def _crear_tabla_horario(
     for columna, fila, color_fondo in coordenadas_color:
         estilos_tabla.append(
             ('BACKGROUND', (columna, fila), (columna, fila), color_fondo)
+        )
+    for columna, fila in celdas_asignaturas_compartidas:
+        estilos_tabla.extend(
+            [
+                ('LEFTPADDING', (columna, fila), (columna, fila), 0),
+                ('RIGHTPADDING', (columna, fila), (columna, fila), 0),
+            ]
         )
 
     indice_fila = 1
@@ -954,26 +1011,12 @@ def _crear_pagina_horario(curso, horario, clases, bloques, ancho, colores_asigna
     return historia
 
 
-def exportar_horarios(cursos, cargas: QuerySet, bloques: QuerySet):
-    cursos_exportados = list(cursos)
-    if not cursos_exportados:
-        raise BadRequest('No hay horarios para exportar')
-
-    cargas_exportadas = list(cargas.select_related('usuario_id'))
-    bloques_exportados = list(
-        bloques.select_related(
-            'usuario_id',
-            'bloque_id',
-            'asignatura_id__nombres_asignatura_id',
-            'curso_id',
-            'aula_id',
-        ).order_by(
-            'bloque_id__hora_inicio',
-            'bloque_id__dia',
-            'asignatura_id__nombres_asignatura_id',
-        )
-    )
-    bloques_disponibles = list(_cargar_bloques())
+def _crear_pdf_horarios(
+    cursos_exportados,
+    cargas_exportadas,
+    bloques_exportados,
+    bloques_disponibles,
+):
     colores_asignaturas = _colores_asignaturas(bloques_exportados)
     cargas_por_docente = {
         (carga.usuario_id_id, carga.anio_planificacion): carga
@@ -1016,15 +1059,17 @@ def exportar_horarios(cursos, cargas: QuerySet, bloques: QuerySet):
         )
 
     document.build(historia)
-    anios = sorted(
-        {
-            str(curso.horario_export.anio_planificacion)
-            for curso in cursos_exportados
-            if curso.horario_export.anio_planificacion is not None
-        }
-    )
+    return pdf_buffer.getvalue()
+
+
+def _nombre_archivo_horarios(cursos_exportados, exportacion_completa=False):
+    anios = sorted({
+        str(curso.horario_export.anio_planificacion)
+        for curso in cursos_exportados
+        if curso.horario_export.anio_planificacion is not None
+    })
     anio_archivo = '-'.join(anios) or 'sin-anio'
-    if len(cursos_exportados) == 1:
+    if not exportacion_completa and len(cursos_exportados) == 1:
         ext_archivo = (
             str(cursos_exportados[0])
             .replace(' "', '')
@@ -1032,11 +1077,67 @@ def exportar_horarios(cursos, cargas: QuerySet, bloques: QuerySet):
         )
     else:
         ext_archivo = 'ExportacionCompleta'
-    nombre_archivo = f'Horarios_{ext_archivo}_{anio_archivo}.pdf'
-    contenido_pdf = pdf_buffer.getvalue()
+    return f'Horarios_{ext_archivo}_{anio_archivo}.pdf'
+
+
+def exportar_horarios(
+    cursos,
+    cargas: QuerySet,
+    bloques: QuerySet,
+    guardar_individuales=False,
+):
+    cursos_exportados = list(cursos)
+    if not cursos_exportados:
+        raise BadRequest('No hay horarios para exportar')
+
+    cargas_exportadas = list(cargas.select_related('usuario_id'))
+    bloques_exportados = list(
+        bloques.select_related(
+            'usuario_id',
+            'bloque_id',
+            'asignatura_id__nombres_asignatura_id',
+            'curso_id',
+            'aula_id',
+        ).order_by(
+            'bloque_id__hora_inicio',
+            'bloque_id__dia',
+            'asignatura_id__nombres_asignatura_id',
+        )
+    )
+    bloques_disponibles = list(_cargar_bloques())
+    contenido_pdf = _crear_pdf_horarios(
+        cursos_exportados,
+        cargas_exportadas,
+        bloques_exportados,
+        bloques_disponibles,
+    )
+    nombre_archivo = _nombre_archivo_horarios(
+        cursos_exportados,
+        exportacion_completa=guardar_individuales,
+    )
     directorio_exportaciones = Path(settings.MEDIA_ROOT) / 'horarios'
     directorio_exportaciones.mkdir(parents=True, exist_ok=True)
     (directorio_exportaciones / nombre_archivo).write_bytes(contenido_pdf)
+
+    if guardar_individuales:
+        for curso in cursos_exportados:
+            horario = curso.horario_export
+            bloques_curso = [
+                bloque
+                for bloque in bloques_exportados
+                if bloque.curso_id_id == curso.pk
+                and bloque.horario_id_id == horario.pk
+            ]
+            contenido_individual = _crear_pdf_horarios(
+                [curso],
+                cargas_exportadas,
+                bloques_curso,
+                bloques_disponibles,
+            )
+            nombre_individual = _nombre_archivo_horarios([curso])
+            (directorio_exportaciones / nombre_individual).write_bytes(
+                contenido_individual
+            )
 
     response = HttpResponse(contenido_pdf, content_type='application/pdf')
     response['Content-Disposition'] = (

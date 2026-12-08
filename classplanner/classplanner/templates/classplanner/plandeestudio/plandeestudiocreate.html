@@ -19,6 +19,7 @@
                 <h2 class="text-2xl font-semibold text-[#234FA8] dark:text-blue-500 mb-2">Asignaturas</h2>
                 <p class="mb-4 text-sm text-slate-500 dark:text-[#a8b2d2]">Seleccione asignaturas para agregarlas a los planes.</p>
                 <div id="asignaturas-select" class="grid max-h-[60vh] grid-cols-1 gap-3 overflow-y-auto rounded-lg border border-slate-300 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-[#141826] sm:grid-cols-2 lg:grid-cols-1">
+                    {% if asignaturas %}
                     {% for a in asignaturas %}
                     <label id="{{ a.ident }}" for="asignatura-{{ a.id }}" class="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 transition duration-200 hover:border-blue-400 hover:bg-blue-50 dark:border-slate-700 dark:bg-[#171c2b] dark:hover:bg-[#1d2840]">
                         <input
@@ -34,35 +35,49 @@
                         </span>
                     </label>
                     {% endfor %}
+                    {% else %}
+                    <span class="block text-center font-semibold text-slate-800 dark:text-white">Las asignaturas creadas aparecerán aquí.</span>
+                    {% endif %}
                 </div>
             </div>
             <div class="min-w-0 flex-1">
                 <button
                     id="agregar-curso"
                     class="w-full bg-blue-600 hover:bg-blue-800 text-white font-semibold py-2 px-4 rounded disabled:opacity-70"
-                    type="submit"
+                    type="button"
                     hx-get="{% url 'plandeestudiocreateform' %}"
-                    hx-vals='js:{forms_count: document.querySelectorAll("#plan-form > form").length}'
+                    hx-vals='js:{forms_count: document.querySelectorAll("#plan-form > [data-plan-course]").length}'
                     hx-target="#plan-form"
                     hx-swap="beforeend"
                     >+ Curso</button>
                 <div class="my-3 overflow-y-auto overflow-x-auto" style="display: flex; flex-direction: column; align-content: center;">
                     <!-- hx-vals envía parámetro del total de formularios en pantalla, por url -->
 
-                    <div id="plan-form" style="display: flex;" class="mb-3 gap-2">
+                    <div
+                    id="plan-form"
+                    style="display: flex;"
+                    class="mb-3 gap-2">
+                        {% csrf_token %}
+                        <input type="hidden" id="planes-payload" name="planes">
                         {% include 'classplanner/plandeestudio/plandeestudioform.html' %}
                     </div>
                 </div>
-                
-                <div class="flex items-center justify-between gap-1 mx-2">
-                    <div id="error-msg">
+                <div class="flex items-center justify-between gap-5 mr-2">
+                    <div id="error-msg" class="md:w-full">
                         {% include 'classplanner/plandeestudio/plandeestudioformerror.html' %}
                     </div>
                     <div id="crear-plan">
-                        <button type="submit"
+                        <button
+                        type="button"
                         disabled
                         id="submit-all"
-                        class="shadow-lg p-3.5 mb-4 bg-blue-600 hover:bg-blue-800 text-white font-semibold rounded-lg disabled:opacity-70 disabled:cursor-not-allowed transition duration-200"
+                        hx-post="{% url 'plandeestudiocreateform' %}"
+                        hx-trigger="click"
+                        hx-include="#plan-form [name='csrfmiddlewaretoken'], #planes-payload"
+                        hx-target="#error-msg"
+                        hx-swap="innerHTML"
+                        hx-on::after-request="if (event.detail.successful && event.detail.xhr.getResponseHeader('X-Planes-Guardados') === 'true') Swal.fire({'title': 'Listo!','text': event.detail.xhr.getResponseHeader('X-Planes-Guardados-Msg'),'icon': 'success','confirmButtonColor': '#0d6efd'}).then((result) => { if (result.isConfirmed) window.location.href = '{% url 'plandeestudio' %}'; })"
+                        class="shadow-lg md:w-full md:text-nowrap p-3.5 mb-4 bg-blue-600 hover:bg-blue-800 text-white font-semibold rounded-lg disabled:opacity-70 disabled:cursor-not-allowed transition duration-200"
                         >Crear plan de estudio</button>
                     </div>
                 </div>

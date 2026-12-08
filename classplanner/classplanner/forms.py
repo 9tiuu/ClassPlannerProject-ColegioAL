@@ -9,7 +9,7 @@ from django.db import transaction
 from decimal import Decimal
 from django.utils.timezone import now
 import re
-from datetime import time
+from datetime import date, time
 
 class AnioPlanificacionForm(forms.ModelForm):
     anio = forms.IntegerField(
@@ -22,6 +22,25 @@ class AnioPlanificacionForm(forms.ModelForm):
             'max_value': 'El año de planificación máximo aceptado es 2100.',
         },
     )
+
+    def clean(self):
+        datos = super().clean()
+        anio = datos.get('anio')
+        f_inicio = str(datos.get('fecha_inicio')).split('-')
+        f_termino = str(datos.get('fecha_termino')).split('-')
+        if not (f_inicio and f_termino):
+            return datos
+
+        if date(int(f_inicio[0]),int(f_inicio[1]),int(f_inicio[2])).year > int(anio):
+            self.add_error('fecha_inicio', 'El año de inicio no puede ser mayor al año de planificación.')
+        if not date(int(f_termino[0]),int(f_termino[1]),int(f_termino[2])).year == int(anio):
+            self.add_error('fecha_termino', 'El año de termino debe ser el mismo que el año de planificación.')
+        if (
+            date(int(f_termino[0]),int(f_termino[1]),int(f_termino[2])).year
+            - date(int(f_inicio[0]),int(f_inicio[1]),int(f_inicio[2])).year
+        ) > 1:
+            self.add_error('fecha_inicio', 'El periodo de planificación debe durar menos de 1 año.')
+        return datos
 
     class Meta:
         model = AnioPlanificacion
@@ -477,7 +496,7 @@ class PlanDeEstudioCreateForm(forms.ModelForm):
         }
         widgets = {
             'curso_id': CursoSelect(attrs={'class': 'w-full rounded border my-2 px-2 py-2 invalid:border-red-400 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:border-blue-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 dark:focus:ring-blue-300 dark:focus:border-blue-300', 'required': 'true'}),
-            'hrs_asignatura': forms.NumberInput(attrs={'class': 'form-control form-crud', 'min': 1, 'max': 8, 'step': 0.5, 'required': 'true'})
+            'hrs_asignatura': forms.NumberInput(attrs={'class': 'form-control form-crud', 'min': 0.5, 'max': 8, 'step': 0.5, 'required': 'true'})
         }
 
     def __init__(self, *args, **kwargs):
@@ -504,7 +523,7 @@ class PlanDeEstudioUpdateForm(forms.ModelForm):
         }
         widgets = { # sin curso_id required
             'curso_id': CursoSelect(attrs={'class': 'w-full rounded border my-2 px-2 py-2 invalid:border-red-400 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:border-blue-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 dark:focus:ring-blue-300 dark:focus:border-blue-300'}),
-            'hrs_asignatura': forms.NumberInput(attrs={'class': 'form-control form-crud', 'min': 1, 'max': 8, 'step': 0.5, 'required': 'true'})
+            'hrs_asignatura': forms.NumberInput(attrs={'class': 'form-control form-crud', 'min': 0.5, 'max': 8, 'step': 0.5, 'required': 'true'})
         }
 
     def __init__(self, *args, **kwargs):

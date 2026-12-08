@@ -13,7 +13,7 @@
             Curso:
         </div>
         <select disabled name="curso_id" class="w-full rounded border my-2 px-2 py-2 invalid:border-red-400 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:border-blue-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 dark:focus:ring-blue-300 dark:focus:border-blue-300" required="" id="id_curso_id">
-            <option value="{{ horasCurso }}" id="{{ curso.id }}" selected>{{ curso }}</option>
+            <option value="{{ horasCurso|floatformat:'3u' }}" id="{{ curso.id }}" selected>{{ curso }}</option>
         </select>
     </div>
 </div>
@@ -30,7 +30,7 @@
         </span>
         <input type="hidden" name="pde_id" value="{{ pdepk }}" class="{{ a.id }}">
         <input type="hidden" name="asignatura_id" value="{{ a.id }}" class="hrs-asignatura-update">
-        <input id="hrs-0-{{ a.ident }}" type="number" name="hrs_asignatura" value="{{ hrs|floatformat:0 }}" min="1" max="8" step="1" required="" class="w-full rounded border mt-2 out-of-range:border-red-500 px-3 py-2 invalid:border-red-400 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:border-blue-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 dark:focus:ring-blue-300 dark:focus:border-blue-300">
+        <input id="hrs-0-{{ a.ident }}" type="number" name="hrs_asignatura" value="{{ hrs|floatformat:'1u' }}" min="0.5" max="8" step="0.5" required="" class="w-full rounded border mt-2 out-of-range:border-red-500 px-3 py-2 invalid:border-red-400 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:border-blue-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 dark:focus:ring-blue-300 dark:focus:border-blue-300">
     </div>
     {% endif %}
     {% endfor %}

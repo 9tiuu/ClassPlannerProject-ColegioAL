@@ -416,7 +416,6 @@ def exportar_planes(planes=QuerySet, export_to=str):
                     for asign_nombre in template
                 )
                 total += horas_plan_diferencial_por_curso.get(cur_id, 0)
-                print("total als: ",total)
                 worksheet.cell(total_row, column=column, value=total)
                 worksheet.cell(total_row, column=column).number_format = '#0'
 

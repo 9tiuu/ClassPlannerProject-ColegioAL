@@ -29,7 +29,7 @@
             <div class="flex md:flex-row flex-col w-full gap-5 mb-5">
                 <div class="flex flex-col w-full">
                     <label for="id_anio" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Año de planificación <b class="text-red-600">*</b></label>
-                    <input type="text" name="anio" id="id_anio" value="{{ form.anio.value }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="Ej: 2027" maxlength="4" required>
+                    <input type="number" name="anio" id="id_anio" value="{{ form.anio.value }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="Ej: 2027" maxlength="4" required>
 
                     {% if form.anio.errors %}
                     <div class="mb-2">

@@ -37,7 +37,7 @@ function updateAsignaturas() {
         'input[type="checkbox"]:checked'
     )
 
-    planForm.querySelectorAll("form").forEach((form, formIndex) => {
+    planForm.querySelectorAll("[data-plan-course], form").forEach((form, formIndex) => {
         const divAsignaturas = form.querySelector(".hrs-asignaturas")
         if (!divAsignaturas) return
 
@@ -78,9 +78,9 @@ function updateAsignaturas() {
             input.id = `hrs-${formIndex}-${checkbox.value}`
             input.type = "number"
             input.name = "hrs_asignatura"
-            input.min = "1"
+            input.min = "0.5"
             input.max = "8"
-            input.step = "1"
+            input.step = "0.5"
             input.required = true
             input.value = valoresGuardados.get(checkbox.value) ?? ""
             input.className = "w-full rounded border mt-2 out-of-range:border-red-500 px-3 py-2 invalid:border-red-400 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:border-blue-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 dark:focus:ring-blue-300 dark:focus:border-blue-300"

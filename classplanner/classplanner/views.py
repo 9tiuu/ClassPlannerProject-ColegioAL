@@ -202,11 +202,19 @@ class CreatePeriodo(CreateView):
     template_name = 'classplanner/periodoplanificacion/periodocreate.html'
     success_url = reverse_lazy('planificacion')
 
+    def form_valid(self, form):
+        messages.success(self.request, '¡Periodo de planificación agregado con éxito!')
+        return super().form_valid(form)
+
 class UpdatePeriodo(UpdateView):
     model = AnioPlanificacion
     form_class = AnioPlanificacionForm
     template_name = 'classplanner/periodoplanificacion/periodoupdate.html'
     success_url = reverse_lazy('planificacion')
+
+    def form_valid(self, form):
+        messages.success(self.request, '¡Periodo de planificación actualizado con éxito!')
+        return super().form_valid(form)
 
 @login_required
 @roles_required('root', 'Administrador', 'Director')
@@ -1150,7 +1158,6 @@ def AscenderJefaturas(request):
         .filter(anio_planificacion_id=periodo_origen_id)
         .order_by('pk')
     )
-    print("cursos_origen",cursos_origen)
     if not cursos_origen:
         messages.error(request, 'No hay cursos en el periodo origen para ascender.')
         return redirect('cursos')
@@ -1161,7 +1168,6 @@ def AscenderJefaturas(request):
     horas_por_nivel = {}
     for curso in cursos_origen:
         horas_por_nivel.setdefault(curso.nivel, curso.horas_plan_total)
-    print("horas_por_nivel: ",horas_por_nivel)
     cursos_periodo_actual = set(
         Curso.objects
         .filter(anio_planificacion_id=periodo_actual.pk)
@@ -1191,11 +1197,9 @@ def AscenderJefaturas(request):
                     'para determinar sus horas. Cree el curso primero.',
                 )
                 return redirect('cursos')
-            print("if nivel_siguiente not in horas_por_nivel: ",horas_por_nivel)
         
         clave_destino = (nivel_siguiente, curso.letra)
         if clave_destino in cursos_periodo_actual:
-            print("if clave_destino in cursos_periodo_actual: ", clave_destino, cursos_periodo_actual)
             cursos_omitidos += 1
             continue
 
@@ -1216,7 +1220,6 @@ def AscenderJefaturas(request):
                 usuario_id_id=curso.usuario_id_id,
                 anio_planificacion_id=periodo_actual.pk,
             ))
-        print(cursos_nuevos)
 
         cursos_periodo_actual.add(clave_destino)
 
@@ -1279,7 +1282,7 @@ class ListCursos(ListView):
 
         # mostrar horas como entero si es XX,0
         for curso in queryset:
-            if curso.horas_plan_total == int(curso.horas_plan_total):
+            if curso.horas_plan_total == float(curso.horas_plan_total):
                 curso.horas_plan_total = floor(curso.horas_plan_total)
 
         orden_nivel = Case(
@@ -1482,6 +1485,23 @@ class CreateAula(CreateView):
     template_name = 'classplanner/aulas/aulacreate.html'
     success_url = reverse_lazy('aulas')
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+
+        orden_nivel = Case(
+            *[
+                When(nivel=nivel, then=Value(posicion))
+                for posicion, nivel in enumerate(Curso.Nivel.values)
+            ],
+            output_field=IntegerField(),
+        )
+
+        form.fields["curso_id"].queryset = (
+            Curso.objects.order_by(orden_nivel)
+        )
+
+        return form
+
     def form_valid(self, form):
         messages.success(self.request, '¡Aula creada con éxito!')
         return super().form_valid(form)
@@ -1495,6 +1515,23 @@ class UpdateAula(UpdateView):
     success_url = reverse_lazy('aulas')
     context_object_name = 'aula'
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+
+        orden_nivel = Case(
+            *[
+                When(nivel=nivel, then=Value(posicion))
+                for posicion, nivel in enumerate(Curso.Nivel.values)
+            ],
+            output_field=IntegerField(),
+        )
+
+        form.fields["curso_id"].queryset = (
+            Curso.objects.order_by(orden_nivel)
+        )
+
+        return form
+    
     def form_valid(self, form):
         messages.success(self.request, '¡Aula actualizada con éxito!')
         return super().form_valid(form)
@@ -1884,10 +1921,8 @@ def ListNotasHistoricas(request, rut, curso_id):
                 anio = int(
                     archivo.stem.removeprefix('InformeDeNotas_')[:4]
                 )
-                print(anio)
                 semestre = archivo.stem.removesuffix('oSemestre').endswith('d') # Es segundo semestre
             except ValueError:
-                print()
                 continue
 
             anios.append(anio)
@@ -2274,9 +2309,16 @@ def ListPlanDeEstudio(request):
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
 def CreatePlanDeEstudio(request):
-    asignaturas = Asignatura.objects.filter(is_active=True)
-    cursos = Curso.objects.all()
-    context = {'form': PlanDeEstudioCreateForm(), 'asignaturas': asignaturas, 'cursos': cursos}
+    asignaturas = Asignatura.objects.filter(is_active=True).order_by('nombres_asignatura_id__nombre')
+    cursos = Curso.objects.filter(anio_planificacion__activo=True)
+    orden_nivel = Case(
+    *[
+        When(nivel=nivel, then=posicion)
+        for posicion, nivel in enumerate(Curso.Nivel.values)
+    ],
+    output_field=IntegerField(),
+    )
+    context = {'form': PlanDeEstudioCreateForm(), 'asignaturas': asignaturas, 'cursos': cursos.order_by(orden_nivel)}
 
     return render(request, 'classplanner/plandeestudio/plandeestudiocreate.html', context)
 
@@ -2285,109 +2327,179 @@ def CreatePlanDeEstudio(request):
 @periodo_planificacion_required()
 def CreatePlanDeEstudioForm(request): # hacer validacion hrs plan curso >= total horas ingresadas (solo está en pde.js)
     max_forms = 7
-    curso_id = request.POST.get('curso_id')
-    horas = request.POST.getlist('hrs_asignatura')
-    asignaturas = request.POST.getlist('asignatura_id')
     if request.method == 'POST':
-        planes = []
         form = PlanDeEstudioCreateForm(request.POST)
-        curso_ids = list(PlanDeEstudio.objects.values_list('curso_id', flat=True))
-        
-        for raw_curso_id in request.POST.getlist('curso_id'):
-            if raw_curso_id in ('', None):
-                continue
-            try:
-                curso_ids.append(int(raw_curso_id))
-            except (TypeError, ValueError):
-                curso_ids.append(raw_curso_id)
-                form.add_error(None, 'Uno de los cursos ingresados no es válido')
-                return render(
-                    request,
-                    'classplanner/plandeestudio/plandeestudioformerror.html',
-                    {'form': form},
-                )
-        #print(f"curso_ids: {curso_ids}\ncurso_ids[:-1]: {curso_ids[:-1]}\nplanes: {planes}")
+        try:
+            lote_planes = json.loads(request.POST.get('planes', ''))
+        except (TypeError, ValueError):
+            lote_planes = None
 
-        if not horas or len(horas) != len(asignaturas):
+        if not isinstance(lote_planes, list) or not lote_planes:
             form.add_error(None, 'Por favor, complete todos los campos')
             return render(
                 request,
                 'classplanner/plandeestudio/plandeestudioformerror.html',
                 {'form': form},
             )
-        else:
-            #print("campos completos")
-            curso_repetido = int(curso_id) in curso_ids[:-1]
-            curso_ids_validos = [curso_id for curso_id in curso_ids if isinstance(curso_id, int)]
-            cursos_existentes = set(
-                Curso.objects.filter(pk__in=curso_ids_validos).values_list('pk', flat=True)
-            )
-            cursos_invalidos = [curso_id for curso_id in curso_ids_validos if curso_id not in cursos_existentes]
-            #print(f"curso actual: {curso_id}\ncurso repetido: {curso_repetido}\ncursos_invalidos: {cursos_invalidos}")
 
-            for hrs, asignatura_id in zip(horas, asignaturas):
+        curso_ids = []
+        for datos_curso in lote_planes:
+            if not isinstance(datos_curso, dict):
+                form.add_error(None, 'Uno de los cursos ingresados no es válido')
+                return render(
+                    request,
+                    'classplanner/plandeestudio/plandeestudioformerror.html',
+                    {'form': form},
+                )
+            try:
+                curso_ids.append(int(datos_curso.get('curso_id')))
+            except (TypeError, ValueError):
+                form.add_error(None, 'Uno de los cursos ingresados no es válido')
+                return render(
+                    request,
+                    'classplanner/plandeestudio/plandeestudioformerror.html',
+                    {'form': form},
+                )
+
+        cursos_validos = set(
+            Curso.objects.filter(
+                pk__in=curso_ids,
+                anio_planificacion__activo=True,
+            ).values_list('pk', flat=True)
+        )
+        if cursos_validos != set(curso_ids):
+            form.add_error(None, 'Uno de los cursos ingresados no es válido')
+            return render(
+                request,
+                'classplanner/plandeestudio/plandeestudioformerror.html',
+                {'form': form},
+            )
+
+        if len(curso_ids) != len(set(curso_ids)):
+            curso_repetido = next(
+                curso_id for curso_id, cantidad in Counter(curso_ids).items()
+                if cantidad > 1
+            )
+            repetido = Curso.objects.get(pk=curso_repetido)
+            form.add_error(
+                None,
+                f'No puede crear 2 planes de estudio para un mismo curso, por favor, elimine un {repetido}',
+            )
+            return render(
+                request,
+                'classplanner/plandeestudio/plandeestudioformerror.html',
+                {'form': form},
+            )
+
+        curso_con_plan = PlanDeEstudio.objects.filter(
+            curso_id__in=curso_ids,
+        ).values_list('curso_id', flat=True).first()
+        if curso_con_plan is not None:
+            repetido = Curso.objects.get(pk=curso_con_plan)
+            form.add_error(
+                None,
+                f'No puede crear 2 planes de estudio para un mismo curso, por favor, elimine un {repetido}',
+            )
+            return render(
+                request,
+                'classplanner/plandeestudio/plandeestudioformerror.html',
+                {'form': form},
+            )
+
+        planes = []
+        for datos_curso, curso_id in zip(lote_planes, curso_ids):
+            asignaturas_curso = datos_curso.get('asignaturas')
+            if not isinstance(asignaturas_curso, list) or not asignaturas_curso:
+                form.add_error(None, 'Por favor, complete todos los campos')
+                return render(
+                    request,
+                    'classplanner/plandeestudio/plandeestudioformerror.html',
+                    {'form': form},
+                )
+
+            total_horas_curso = 0
+            for datos_asignatura in asignaturas_curso:
+                if not isinstance(datos_asignatura, dict):
+                    form.add_error(None, 'Datos inválidos')
+                    return render(
+                        request,
+                        'classplanner/plandeestudio/plandeestudioformerror.html',
+                        {'form': form},
+                    )
                 item_form = PlanDeEstudioCreateForm({
                     'curso_id': curso_id,
-                    'hrs_asignatura': hrs,
-                    'asignatura_id': asignatura_id,
-                }) 
-
-                if not curso_ids_validos or curso_repetido or cursos_invalidos:
-                    if curso_repetido:
-                        form.add_error(None, 'No puede crear 2 planes de estudio para un mismo curso')
-                    else:
-                        form.add_error(None, 'Uno de los cursos ingresados no es válido')
+                    'hrs_asignatura': datos_asignatura.get('hrs_asignatura'),
+                    'asignatura_id': datos_asignatura.get('asignatura_id'),
+                })
+                if not item_form.is_valid():
+                    form.add_error(None, 'Datos inválidos')
                     return render(
                         request,
                         'classplanner/plandeestudio/plandeestudioformerror.html',
                         {'form': form},
                     )
 
-                if item_form.is_valid():
-                    #print(hrs)
-                    if int(hrs) > 0:
-                        planes.append(item_form.cleaned_data)
-                else:
-                    form = PlanDeEstudioCreateForm(request.POST)
-                    form.add_error(None, 'Datos inválidos')
-                    form = item_form
-                    break
-            else:
-                with transaction.atomic():
-                    curso = Curso.objects.select_for_update().filter(
-                        pk=curso_id,
-                    ).first()
-                    if curso is None:
-                        form.add_error(None, 'Uno de los cursos ingresados no es válido')
-                        return render(
-                            request,
-                            'classplanner/plandeestudio/plandeestudioformerror.html',
-                            {'form': form},
-                        )
-                    if PlanDeEstudio.objects.filter(curso_id=curso).exists():
-                        form.add_error(
-                            None,
-                            'No puede crear 2 planes de estudio para un mismo curso',
-                        )
-                        return render(
-                            request,
-                            'classplanner/plandeestudio/plandeestudioformerror.html',
-                            {'form': form},
-                        )
-                    PlanDeEstudio.objects.bulk_create(
-                        [PlanDeEstudio(**plan) for plan in planes]
+                horas_asignatura = item_form.cleaned_data['hrs_asignatura']
+                if horas_asignatura > 8:
+                    form.add_error(None, 'Una asignatura excede el límite de horas')
+                    return render(
+                        request,
+                        'classplanner/plandeestudio/plandeestudioformerror.html',
+                        {'form': form},
                     )
-                    
-                messages.success(
+                if horas_asignatura > 0:
+                    total_horas_curso += horas_asignatura
+                    planes.append(item_form.cleaned_data)
+
+            if total_horas_curso == 0:
+                form.add_error(None, 'El total de horas semanales no puede ser 0')
+                return render(
                     request,
-                    '¡Planes de estudio añadidos con éxito!'
+                    'classplanner/plandeestudio/plandeestudioformerror.html',
+                    {'form': form},
                 )
-                response = render(
+
+        with transaction.atomic():
+            cursos_bloqueados = set(
+                Curso.objects.select_for_update()
+                .filter(pk__in=curso_ids, anio_planificacion__activo=True)
+                .order_by('pk')
+                .values_list('pk', flat=True)
+            )
+            if cursos_bloqueados != set(curso_ids):
+                form.add_error(None, 'Uno de los cursos ingresados no es válido')
+                return render(
                     request,
-                    'classplanner/plandeestudio/plandeestudioform.html',
+                    'classplanner/plandeestudio/plandeestudioformerror.html',
+                    {'form': form},
                 )
-                response['X-Planes-Guardados'] = 'true'
-                return response
+
+            curso_con_plan = PlanDeEstudio.objects.filter(
+                curso_id__in=curso_ids,
+            ).values_list('curso_id', flat=True).first()
+            if curso_con_plan is not None:
+                repetido = Curso.objects.get(pk=curso_con_plan)
+                form.add_error(
+                    None,
+                    f'No puede crear 2 planes de estudio para un mismo curso, por favor, elimine un {repetido}',
+                )
+                return render(
+                    request,
+                    'classplanner/plandeestudio/plandeestudioformerror.html',
+                    {'form': form},
+                )
+
+            PlanDeEstudio.objects.bulk_create(
+                [PlanDeEstudio(**plan) for plan in planes]
+            )
+
+        response = render(
+            request,
+            'classplanner/plandeestudio/plandeestudioform.html',
+        )
+        response['X-Planes-Guardados'] = 'true'
+        response['X-Planes-Guardados-Msg'] = '¡Planes de estudio añadidos con éxito!'
+        return response
     elif request.method == 'GET':
         try:
             forms_count = int(request.GET.get('forms_count', 0))
@@ -2407,37 +2519,22 @@ def CreatePlanDeEstudioForm(request): # hacer validacion hrs plan curso >= total
 
         form = PlanDeEstudioCreateForm()
 
-    for i in horas:
-        #print(i)
-        if int(i) > 8:
-            form = PlanDeEstudioCreateForm(request.POST)
-            form.add_error(None, 'Selecciona una asignatura e indica sus horas.')
-
-    if request.method == 'POST' and form.errors:
         return render(
             request,
-            'classplanner/plandeestudio/plandeestudioformerror.html',
+            'classplanner/plandeestudio/plandeestudioform.html',
             {'form': form},
         )
-    elif request.method == 'POST':
-        return render(
-            request,
-            'classplanner/plandeestudio/plandeestudiolist.html',
-        )
-
-    return render(request, 'classplanner/plandeestudio/plandeestudioform.html', {'form': form})
 
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
 def UpdatePlanDeEstudio(request, pk=None):
     curso = Curso.objects.get(pk=pk)
-    horasCurso = int(curso.horas_plan_total)
+    horasCurso = float(curso.horas_plan_total)
     pdeModel = PlanDeEstudio.objects.all()
     asignaturasModel = Asignatura.objects.filter(is_active=True)
     asignaturasSelected = list(pdeModel.filter(curso_id=curso.id).values_list('asignatura_id__ident','hrs_asignatura'))
     pdes = list(pdeModel.filter(curso_id=curso.id).values_list('pk', 'asignatura_id__ident'))
-    print("pdes: ",pdes)
     context = {
         'form': PlanDeEstudioUpdateForm(),
         'asignaturas': asignaturasModel,
@@ -2569,9 +2666,8 @@ class ListCargaHoraria(ListView):
     context_object_name = 'cargahoraria'
 
     def get_queryset(self):
-        periodo_actual = AnioPlanificacion.objects.filter(activo=True).get().anio
-
-        if periodo_actual is None:
+        periodo_actual = EsPeriodoActivo(self.request, 'cargahoraria')
+        if not isinstance(periodo_actual, AnioPlanificacion):
             return CargaHoraria.objects.none()
 
         periodo_actual = periodo_actual.anio
@@ -2653,9 +2749,7 @@ def ListCargasHistoricas(request):
                 anio = int(
                     archivo.stem.removeprefix('CargaHoraria_')
                 )
-                print(anio)
             except ValueError:
-                print('valueerror')
                 continue
 
             anios.append(anio)
@@ -3264,7 +3358,6 @@ def VerDetallesHorario(request, curso, anio):
     bloques_por_jornada = obtener_bloques_por_jornada()
     jornadas = []
 
-    print(periodo, curso, curso.pk)
     horario = get_object_or_404(
         Horario,
         plan_de_estudio_id__curso_id=curso.pk,
@@ -3276,6 +3369,7 @@ def VerDetallesHorario(request, curso, anio):
         BloqueDeClase.objects
         .filter(curso_id=curso.pk, horario_id=horario)
         .select_related('bloque_id', 'asignatura_id__nombres_asignatura_id', 'usuario_id', 'aula_id')
+        .order_by('pk')
     )
     cargas = (
         CargaHoraria.objects
@@ -3287,10 +3381,7 @@ def VerDetallesHorario(request, curso, anio):
         .order_by('usuario_id__last_name', 'usuario_id__name')
     )
 
-    ocupadas = {
-        (c.bloque_id.dia, c.bloque_id.hora_inicio, c.bloque_id.hora_termino): c
-        for c in clases
-    }
+    ocupadas = agrupar_por_bloque(clases)
 
     for codigo, nombre in (('JM', 'Jornada de mañana'), ('JT', 'Jornada de tarde')):
         filas, tiene_clases = [], False
@@ -3298,7 +3389,10 @@ def VerDetallesHorario(request, curso, anio):
         # numero = forloop.counter de la creación (cuenta también los recreos)
         for numero, b in enumerate(bloques_por_jornada[codigo], start=1):
             celdas = [
-                ocupadas.get((DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']))
+                ocupadas.get(
+                    (DIAS_CODIGO[n], b['hora_inicio'], b['hora_termino']),
+                    [],
+                )
                 for n in sorted(DIAS_CODIGO)
             ]
             
@@ -3310,8 +3404,6 @@ def VerDetallesHorario(request, curso, anio):
             jornadas.append({'codigo': codigo, 'nombre': nombre, 'filas': filas})
 
     dias = [(1, 'Lunes'), (2, 'Martes'), (3, 'Miércoles'), (4, 'Jueves'), (5, 'Viernes')]
-
-    #
 
     return render(request, 'classplanner/horarios/horariohistoricodetalle.html', {
         'cargahoraria': cargas,
@@ -3849,7 +3941,6 @@ def UpdateHorario(request, pk): # Pendiente: validar asignaturas asignadas en bl
 @login_required
 def ExportarHorario(request):
     if request.method != 'POST':
-        # raise BadRequest('Solicitud de exportación inválida')
         messages.error(request, 'Solicitud de exportación inválida')
         return redirect('horarios')
 
@@ -3863,18 +3954,15 @@ def ExportarHorario(request):
         len(valores_exportar_todos) != 1
         or valores_exportar_todos[0] not in ('', '1')
     ):
-        # raise BadRequest('Selección de exportación inválida')
         messages.error(request, 'Selección de exportación inválida')
         return redirect('horarios')
 
     exportar_todos = valores_exportar_todos[0] == '1'
     if exportar_todos and cursos_seleccionados:
-        # raise BadRequest('Seleccione un curso o todos los cursos')
         messages.error(request, 'Seleccione un curso o todos los cursos')
         return redirect('horarios')
     
     if not exportar_todos and len(cursos_seleccionados) != 1:
-        # raise BadRequest('Seleccione un curso o todos los cursos')
         messages.error(request, 'Seleccione un curso o todos los cursos')
         return redirect('horarios')
 
@@ -3907,14 +3995,12 @@ def ExportarHorario(request):
     if not exportar_todos:
         curso_id = a_int(cursos_seleccionados[0])
         if curso_id is None:
-            # raise BadRequest('Seleccione un curso válido')
             messages.error(request, 'Seleccione un curso válido')
             return redirect('horarios')
         horarios = horarios.filter(plan_de_estudio_id__curso_id=curso_id)
 
     horarios_exportados = list(horarios)
     if not horarios_exportados:
-        # raise BadRequest('No hay horarios disponibles para exportar')
         messages.error(request, 'No hay horarios disponibles para exportar')
         return redirect('horarios')
 
@@ -3951,7 +4037,12 @@ def ExportarHorario(request):
         )
         .select_related('usuario_id')
     )
-    return exportar_horarios(cursos, cargas, bloques)
+    return exportar_horarios(
+        cursos,
+        cargas,
+        bloques,
+        guardar_individuales=exportar_todos,
+    )
 
 # ----------------------------------- # ERROR 404
 

@@ -85,7 +85,7 @@
                                     {% load static %} 
                                     <img class="w-8 h-8 rounded-full border-4 dark:border-slate-700" src="{% static 'classplanner/img/defaultavatar.png' %}" alt="user photo" id="avatar">
                                 {% endif %}
-                                <p>{{ u.name }} {{ u.last_name }}</p>
+                                <p>{% if u.name %}{{ u.name }} {{ u.last_name }}{% else %}--- {% endif %}</p>
                             </div>
                         </td>
                         {% if request.user.rol.name != 'Director' %}
@@ -113,10 +113,14 @@
                             {% endif %}
                         </td>
                         {% endif %}
+                        {% if u.rut == 'None' or u.rut == NULL or u.rut == '' %}
+                        <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">---</td>
+                        {% else %}
                         <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">{{ u.rut }}</td>
+                        {% endif %}
                         <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">{{ u.email }}</td>
 
-                        {% if u.telefono == 'None' or u.telefono == NULL %}
+                        {% if u.telefono == 'None' or u.telefono == NULL or u.telefono == '' %}
                         <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">---</td>
                         {% else %}
                         <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">{{ u.telefono }}</td>
