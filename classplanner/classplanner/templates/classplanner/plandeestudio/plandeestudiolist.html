@@ -48,6 +48,7 @@
                 <colgroup>
                     <col class="w-[5%]">
                     <col class="w-[15%]">
+                    <col class="w-[15%]">
                     <col class="w-[17%]">
                     <col class="w-[53%]">
                     <col class="w-[10%]">
@@ -61,6 +62,7 @@
                         </th>
                         <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">Curso</th>
                         <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">Horas semanales</th>
+                        <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">Horas reales</th>
                         <th scope="col" class="px-6 py-3 font-bold">Número de asignaturas</th>
                         <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">Acciones</th>
                     </tr>
@@ -77,7 +79,10 @@
                             <span class="sr-only">Curso: </span><span>{{ c.0 }}</span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="sr-only">Horas semanales: </span><span>{{ c.2 }}</span>
+                            <span class="sr-only">Horas semanales: </span><span>{{ c.4 }}</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="sr-only">Horas reales: </span><span>{{ c.2 }}</span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
                             <details class="plan-details w-full min-w-0">

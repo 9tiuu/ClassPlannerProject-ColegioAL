@@ -54,13 +54,24 @@
                 </div>
             </div>
 
-            <div class="flex flex-col w-full gap-5 mb-5">
+            <div class="flex w-full gap-5 mb-5">
                 <div class="flex flex-col w-full">
                     <label for="id_areas_planes_diferenciales_id" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Plan diferencial</label>
                     {{ form.areas_planes_diferenciales_id }}
                     {% if form.areas_planes_diferenciales_id.errors %}
                     <div class="errors mb-2">
                         {% for error in form.areas_planes_diferenciales_id.errors %}
+                        <p class="bg-red-100 dark:bg-red-900 p-4 my-4 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="flex flex-col w-full">
+                    <label for="id_horas_mineduc" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Horas MINEDUC <b class="text-red-600">*</b></label>
+                    {{ form.horas_mineduc }}
+                    {% if form.horas_mineduc.errors %}
+                    <div class="errors mb-2">
+                        {% for error in form.horas_mineduc.errors %}
                         <p class="bg-red-100 dark:bg-red-900 p-4 my-4 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
                         {% endfor %}
                     </div>

@@ -193,6 +193,10 @@ class CursoForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control form-crud', 'required': ''}),
         error_messages={'max_length': 'Solo se aceptan letras de A-Z.'},
     )
+    horas_plan_total = forms.FloatField(
+        max_value=54,
+        help_text='Incluya las horas por cada asignatura, incluyendo las de electivos.'
+    )
 
     def clean_letra(self):
         letra = (self.cleaned_data.get('letra') or '').strip().upper()
@@ -234,7 +238,7 @@ class AulaCreateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
         periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
         otras_aulas = Aula.objects.exclude(pk=self.instance.pk)
         ocupados = Curso.objects.filter(aula__in=otras_aulas).values('pk')
@@ -284,7 +288,7 @@ class AulaUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        periodo_actual = AnioPlanificacion.objects.order_by('-anio').first()
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
         periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
         otras_aulas = Aula.objects.exclude(pk=self.instance.pk)
         ocupados = Curso.objects.filter(aula__in=otras_aulas).values('pk')
@@ -540,10 +544,11 @@ class PlanDeEstudioUpdateForm(forms.ModelForm):
 class AsignaturasCreateForm(forms.ModelForm):
     class Meta:
         model = Asignatura
-        fields = ['ident', 'nombres_asignatura_id', 'descripcion', 'areas_planes_diferenciales_id', 'color']
+        fields = ['ident', 'nombres_asignatura_id', 'descripcion', 'areas_planes_diferenciales_id', 'color', 'horas_mineduc']
         widgets = { 
             'nombres_asignatura_id': forms.Select(attrs={'class': 'w-full rounded border my-2 px-2 py-2 bg-white dark:bg-[#141826] text-sm focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg invalid:border-red-400 focus:outline-none dark:bg-slate-800 dark:text-white'}),
             'areas_planes_diferenciales_id': forms.Select(attrs={'class': 'w-full rounded border my-2 px-2 py-2 bg-white dark:bg-[#141826] text-sm focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg invalid:border-red-400 focus:outline-none dark:bg-slate-800 dark:text-white'}),
+            'horas_mineduc': forms.NumberInput(attrs={'class': 'w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white', 'min': 0.5, 'max': 10, 'step': 0.5, 'required': 'true'})
         }
     
     def __init__(self, *args, **kwargs):
@@ -560,10 +565,11 @@ class AsignaturasCreateForm(forms.ModelForm):
 class AsignaturaUpdateForm(forms.ModelForm):
     class Meta:
         model = Asignatura
-        fields = ['ident', 'nombres_asignatura_id', 'descripcion', 'areas_planes_diferenciales_id', 'color']
+        fields = ['ident', 'nombres_asignatura_id', 'descripcion', 'areas_planes_diferenciales_id', 'color', 'horas_mineduc']
         widgets = { 
             'nombres_asignatura_id': forms.Select(attrs={'class': 'w-full rounded border my-2 px-2 py-2 bg-white dark:bg-[#141826] text-sm focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg invalid:border-red-400 focus:outline-none dark:bg-slate-800 dark:text-white'}),
             'areas_planes_diferenciales_id': forms.Select(attrs={'class': 'w-full rounded border my-2 px-2 py-2 bg-white dark:bg-[#141826] text-sm focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg invalid:border-red-400 focus:outline-none dark:bg-slate-800 dark:text-white'}),
+            'horas_mineduc': forms.NumberInput(attrs={'class': 'w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white', 'min': 0.5, 'max': 10, 'step': 0.5, 'required': 'true'})        
         }
 
     def __init__(self, *args, **kwargs):
