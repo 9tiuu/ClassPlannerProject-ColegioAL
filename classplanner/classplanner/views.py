@@ -179,6 +179,7 @@ def a_hora(valor):
 def Planificacion(request):
     p_planificacion = AnioPlanificacion.objects.all().order_by('-anio')
     bloques = Bloque.objects.all().order_by('hora_inicio', 'hora_termino', 'dia')
+    perido_activo = AnioPlanificacion.objects.filter(activo=True) 
 
     group_bloques = []
 
@@ -192,6 +193,7 @@ def Planificacion(request):
     objects = {
         'p_planificacion': p_planificacion,
         'bloques': group_bloques,
+        'perido_activo': perido_activo,
     }
 
     return render(request, 'classplanner/periodoplanificacion/planificacion.html', objects)
@@ -3424,10 +3426,29 @@ def VerDetallesHorario(request, curso, anio):
         'horario': horario,
     })
 
+def validar_hrs_plan(casillas, plan_asig_hrs):
+    errores, nombres = [], {}
+    hrs_usadas = defaultdict(float)
+    por_bloque = Counter((c['dia'], c['hora_inicio']) for c in casillas)
+
+    for c in casillas:
+        es_electivo = c['asignatura'].areas_planes_diferenciales_id_id is not None
+        # los electivos siempre cuentan 1 hr, solo las asignaturas normales que comparten bloque cuentan 0.5 hrs.
+        compartido = por_bloque[(c['dia'], c['hora_inicio'])] > 1 and not es_electivo
+
+        hrs_usadas[c['asignatura_id']] += 0.5 if compartido else 1
+        nombres[c['asignatura_id']] = c['asignatura'].nombres_asignatura_id.nombre
+
+    for asig_id, total in hrs_usadas.items():
+        permitidas = plan_asig_hrs.get(asig_id, 0)
+
+        if total > permitidas:
+            errores.append(f'{nombres[asig_id]} tiene {total:g} hrs asignadas y el plan de estudio del curso solo permite {permitidas:g} hrs.')
+    return errores
+
 # Se agregan curso_id y horario para identificar el curso que se está
 # planificando y excluir el horario actual cuando se está editando.
-def validar_casillas(casillas, anio, ids_plan, jornada, curso_id, horario=None):
-    
+def validar_casillas(casillas, anio, ids_plan, jornada, curso_id, horario=None, plan_horas=None):
     errores = []
     docentes_ids = {c['docente_id'] for c in casillas}
 
@@ -3513,6 +3534,14 @@ def validar_casillas(casillas, anio, ids_plan, jornada, curso_id, horario=None):
     for d in sin_carga:
         if d in docente_db:
             errores.append(f'{docente_db[d]} no tiene una carga horaria para el año {anio}.')
+
+    ocupados_slot0 = {(c['dia'], c['hora_inicio']) for c in casillas if c['slot'] == 0}
+
+    for c in casillas:
+        if c['slot'] == 1 and (c['dia'], c['hora_inicio']) not in ocupados_slot0:
+            errores.append('Hay un bloque con segunda asignatura pero sin primera asignatura.')
+            datos_ok = False
+            break
 
     if datos_ok:
         # Se consultan las clases de otros horarios del mismo año para detectar
@@ -3632,22 +3661,28 @@ def validar_casillas(casillas, anio, ids_plan, jornada, curso_id, horario=None):
         
         errores += conflictos_no_lectivos(casillas, cargas_db)
 
+        if plan_horas is not None:
+            errores += validar_hrs_plan(casillas, plan_horas)
+
         # Horas de contrato: bloques DISTINTOS de otros horarios + bloques distintos de este
         nuevos = defaultdict(set)
 
         for c in casillas:
             nuevos[c['docente_id']].add(c['bloque'].pk)
 
-        actuales = {
-            f['usuario_id']: f['n']
-            for f in otros.filter(usuario_id__in=list(nuevos))
-            .order_by().values('usuario_id')
-            .annotate(n=Count('bloque_id', distinct=True))
-        }
+        existentes = defaultdict(set)
+
+        for usuario_id, bloque_id in (
+            otros.filter(usuario_id__in=list(nuevos))
+            .order_by()
+            .values_list('usuario_id', 'bloque_id')
+            .distinct()
+        ):
+            existentes[usuario_id].add(bloque_id)
 
         for docente_id, bloques in nuevos.items():
             carga = cargas_db[docente_id]
-            total = actuales.get(docente_id, 0) + len(bloques)
+            total = len(existentes[docente_id] | bloques) # la union evita contar dos veces un bloque compartido (electivo en 2 cursos)
 
             if total > carga.hrs_contrato:
                 errores.append(
@@ -3846,7 +3881,7 @@ def conflictos_no_lectivos(casillas, cargas_db): # devuelve errores para las cas
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
-def CreateHorario(request): # Pendiente: validar asignaturas asignadas en bloques si: total de casillas (por asignatura) es == hrs registradas en el plan de estudio 
+def CreateHorario(request):
     if request.user.rol.name == 'Docente':
         horario = get_object_or_404(Horario.objects.all())
 
@@ -3868,13 +3903,15 @@ def CreateHorario(request): # Pendiente: validar asignaturas asignadas en bloque
         curso = Curso.objects.filter(pk=a_int(request.POST.get('curso_id'))).first()
         plan = None
         ids_plan = None
+        plan_horas = None
 
         if not curso:
             errores['plan'].append('Seleccione un curso disponible.')
         else:
             filas_plan = PlanDeEstudio.objects.filter(curso_id=curso)
             plan = filas_plan.first()
-            ids_plan = set(filas_plan.values_list('asignatura_id', flat=True))
+            plan_horas = {p.asignatura_id_id: float(p.hrs_asignatura) for p in filas_plan}
+            ids_plan = set(plan_horas)
 
             if not plan:
                 errores['plan'].append(f'El curso {curso} no tiene plan de estudio registrado.')
@@ -3893,7 +3930,7 @@ def CreateHorario(request): # Pendiente: validar asignaturas asignadas en bloque
         elif jornada in JORNADAS and curso:
             # Se envía el ID del curso para controlar la cantidad de cursos
             # que pueden compartir una misma asignatura electiva.
-            errores['casillas'] += validar_casillas(casillas, anio, ids_plan, jornada, curso.pk)
+            errores['casillas'] += validar_casillas(casillas, anio, ids_plan, jornada, curso.pk, plan_horas=plan_horas)
 
         if not any(errores.values()):
             with transaction.atomic():
@@ -3969,7 +4006,7 @@ def casillas_de_horario(horario, bloques_por_jornada):
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
-def UpdateHorario(request, pk): # Pendiente: validar asignaturas asignadas en bloques si: total de casillas (por asignatura) es == hrs registradas en el plan de estudio 
+def UpdateHorario(request, pk):
     horario = get_object_or_404(
         Horario.objects.select_related('plan_de_estudio_id__curso_id'), pk=pk
     )
@@ -3993,9 +4030,9 @@ def UpdateHorario(request, pk): # Pendiente: validar asignaturas asignadas en bl
         if anio is None:
             errores['casillas'].append('Este horario no tiene año de planificación.')
 
-        ids_plan = set(
-            PlanDeEstudio.objects.filter(curso_id=curso).values_list('asignatura_id', flat=True)
-        )
+        filas_plan = PlanDeEstudio.objects.filter(curso_id=curso)
+        plan_horas = {p.asignatura_id_id: float(p.hrs_asignatura) for p in filas_plan}
+        ids_plan = set(plan_horas)
 
         casillas, errores_casillas = leer_casillas(request.POST, bloques_por_jornada)
         errores['casillas'] += errores_casillas
@@ -4006,7 +4043,7 @@ def UpdateHorario(request, pk): # Pendiente: validar asignaturas asignadas en bl
             # Se envía el ID del curso y el horario actual para validar
             # los conflictos sin comparar el horario consigo mismo.
             errores['casillas'] += validar_casillas(
-                casillas, anio, ids_plan, jornada_sel, curso.pk, horario=horario
+                casillas, anio, ids_plan, jornada_sel, curso.pk, horario=horario, plan_horas=plan_horas
             )
 
         if not any(errores.values()):

@@ -33,7 +33,7 @@
                 <div class="flex w-full">
                     <div data-campo="inicio" class="rounded-lg w-full border p-3 text-left transition border-slate-300 dark:border-slate-700">
                         <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-[#a8b2d2]">Perdiodo de planificación activo:</span>
-                        <span id="texto-inicio" class="mt-1 block text-base font-bold text-slate-800 dark:text-white">Seleccionar</span>
+                        <span id="texto-inicio" class="mt-1 block text-base font-bold text-slate-800 dark:text-white">{% for p in perido_activo %} Para el {{ p.anio }} {% endfor %}</span>
                     </div>
                 </div>
                 <div class="flex md:flex-row flex-col gap-2 w-full">
@@ -85,10 +85,10 @@
                                     {% endif %}
                                 </td>
                                 <td class="px-6 py-4 text-xs whitespace-nowrap md:whitespace-normal">
-                                    {{ p.fecha_inicio }} 
+                                    {{ p.fecha_inicio|date:'d-m-Y' }} 
                                 </td>
                                 <td class="px-6 py-4 text-xs whitespace-nowrap md:whitespace-normal">
-                                    {{ p.fecha_termino }}
+                                    {{ p.fecha_termino|date:'d-m-Y' }}
                                 </td>
                             
                                 <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal flex gap-2 ">                          

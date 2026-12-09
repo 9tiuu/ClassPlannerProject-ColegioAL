@@ -5,7 +5,7 @@
 {% block content %}
 
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
-    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Colegio</a> / <a class="hover:underline" href="{% url 'horarios' %}">Horarios</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Editar</a></p>
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Colegio</a> / <a class="hover:underline" href="{% url 'horarios' %}">Horarios</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Actualizar</a></p>
     <h2 class="mb-2 text-2xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Actualizar Horario</h2>
     <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Modifique el aula y las horas de clase del curso {{ curso }} ({{ anio }}):</p>
 </div>
@@ -56,8 +56,8 @@
             <div class="flex flex-col w-full h-full mb-5">
                 <div class="flex items-start md:flex-row flex-col-reverse gap-2 mb-2">
                     <p class="text-base font-semibold text-slate-600 dark:text-white">Distribución de Horas de Aula por Bloques</p>
-                    <p class="text-green-600 dark:text-green-500 text-xs font-semibold bg-green-600/20 px-2 py-1 text-center w-32 rounded">
-                        Planificación {{ anio }}
+                    <p class="text-emerald-600 dark:text-emerald-400 text-xs font-semibold bg-emerald-600/20 px-2 py-1 text-center w-16 rounded">
+                        {{ anio }}
                     </p>
                 </div>
 
@@ -155,7 +155,7 @@
 
     function nombreAsignatura(id) {
         const a = asignaturasDelPlan().find((x) => String(x.id) === String(id));
-        return a ? a.nombre : "";
+        return a ? a.nombre.slice(0, 26) : "";
     }
 
     function colorAsignatura(id) {
