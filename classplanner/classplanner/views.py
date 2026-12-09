@@ -1475,7 +1475,10 @@ class ListAula(ListView):
     context_object_name = 'aulas'
 
     def get_queryset(self):
-        return Aula.objects.prefetch_related('curso_id')
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
+        queryset = Aula.objects.filter(curso_id__anio_planificacion=periodo_actual)
+
+        return queryset.prefetch_related('curso_id')
 
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root'), name='dispatch')
@@ -1487,7 +1490,7 @@ class CreateAula(CreateView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
-
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
         orden_nivel = Case(
             *[
                 When(nivel=nivel, then=Value(posicion))
@@ -1495,11 +1498,9 @@ class CreateAula(CreateView):
             ],
             output_field=IntegerField(),
         )
-
         form.fields["curso_id"].queryset = (
-            Curso.objects.order_by(orden_nivel)
+            Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
         )
-
         return form
 
     def form_valid(self, form):
@@ -1517,7 +1518,7 @@ class UpdateAula(UpdateView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
-
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
         orden_nivel = Case(
             *[
                 When(nivel=nivel, then=Value(posicion))
@@ -1525,11 +1526,9 @@ class UpdateAula(UpdateView):
             ],
             output_field=IntegerField(),
         )
-
         form.fields["curso_id"].queryset = (
-            Curso.objects.order_by(orden_nivel)
+            Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
         )
-
         return form
     
     def form_valid(self, form):
@@ -1599,6 +1598,10 @@ def AscenderEstudiantes(request):
                     rut=estudiante.rut,
                     curso_id_id=estudiante.curso_id_id,
                 ).update(curso_id_id=next_curso_id, promedio=0)
+            else: Estudiante.objects.filter(
+                                rut=estudiante.rut,
+                                curso_id_id=estudiante.curso_id_id,
+                            ).update(is_active=False)
 
     messages.success(request, '¡Cursos de estudiantes cambiados con éxito!')
     if niveles_destino_faltantes:
@@ -1651,6 +1654,21 @@ class CreateEstudiante(CreateView):
     template_name = 'classplanner/estudiantes/estudiantescreate.html'
     success_url = reverse_lazy('estudiantes')
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
+        orden_nivel = Case(
+            *[
+                When(nivel=nivel, then=Value(posicion))
+                for posicion, nivel in enumerate(Curso.Nivel.values)
+            ],
+            output_field=IntegerField(),
+        )
+        form.fields["curso_id"].queryset = (
+            Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
+        )
+        return form
+        
     def form_valid(self, form):
         rut = form.cleaned_data.get('rut')
         try:
@@ -1688,6 +1706,21 @@ class UpdateEstudiante(UpdateView):
     success_url = reverse_lazy('estudiantes')
     context_object_name = 'estudiantes'
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
+        orden_nivel = Case(
+            *[
+                When(nivel=nivel, then=Value(posicion))
+                for posicion, nivel in enumerate(Curso.Nivel.values)
+            ],
+            output_field=IntegerField(),
+        )
+        form.fields["curso_id"].queryset = (
+            Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
+        )
+        return form
+    
     def get_object(self, queryset=None):
         e = get_object_or_404(
             Estudiante,
@@ -2302,7 +2335,19 @@ def ListPlanDeEstudio(request):
             plandeestudio.filter(curso_id=c).values_list('asignatura_id__nombres_asignatura_id__nombre','hrs_asignatura')
         )
         horas = sum(plandeestudio.filter(curso_id=c).values_list('hrs_asignatura', flat=True))
-        planes.update({f"{c}": [curso_update, asignaturas_update, horas, curso_update_id]})
+
+        areas = AreasPlanesDiferenciales.objects.all().values_list('id', flat=True)
+        asignaturas = plandeestudio.filter(curso_id=c).values_list('asignatura_id__areas_planes_diferenciales_id','hrs_asignatura')
+        electivos_count = {a: 0 for a in areas}
+        horas_reales = 0
+        for ele, hrs in list(asignaturas):
+            if ele != None:
+                for area_id, count in electivos_count.items():
+                    if area_id==ele: electivos_count[area_id] += 1
+                    if count==1: horas_reales += hrs
+            else: horas_reales += hrs
+
+        planes.update({f"{c}": [curso_update, asignaturas_update, horas, curso_update_id, horas_reales]})
 
     context = {'plandeestudio': [planes[str(c)] for c, _nivel in cursos_ordenados]}
 
@@ -2641,9 +2686,21 @@ def UpdatePlanDeEstudioForm(request, pk):
                 if planesCreate != []:
                     PlanDeEstudio.objects.bulk_create(planesCreate)
                 if planesDelete != []:
-                    PlanDeEstudio.objects.filter(
-                        pk__in=[plan.pk for plan in planesDelete]
-                    ).delete()
+                    try:
+                        PlanDeEstudio.objects.filter(
+                            pk__in=[plan.pk for plan in planesDelete]
+                        ).delete()
+                    except RestrictedError:
+                        asig_restringidas = (str([p.asignatura_id.nombres_asignatura_id.nombre for p in planesDelete])
+                            .replace('[', '')
+                            .replace(']', '')
+                        )
+                        item_form.add_error(None, f'Las siguientes asignaturas están en el horario: {asig_restringidas} \nPrimero elimine estos bloques desde el horario.')
+                        return render(
+                            request,
+                            'classplanner/plandeestudio/plandeestudioformerror.html',
+                            {'form': item_form}
+                        )
                 limpiar_notas_huerfanas(curso)
 
             response = render(

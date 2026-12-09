@@ -76,7 +76,6 @@ MINEDUC_TEMPLATES = {
     '4°M': ('4° Medio', asigns_4_m),
 }
 
-
 def _format_pdf_value(value):
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
@@ -111,7 +110,7 @@ def _exportar_planes_pdf(planes):
 
         if (
             nivel in ('3°M', '4°M')
-            and plan.asignatura_id.plan_diferencial
+            and plan.asignatura_id.areas_planes_diferenciales_id_id
         ):
             horas_plan_diferencial_por_curso[curso_id] = (
                 horas_plan_diferencial_por_curso.get(curso_id, 0)
@@ -224,7 +223,7 @@ def _exportar_planes_pdf(planes):
             total_semanal = 0
             for asign_nombre, horas_semanales_mineduc in template.items():
                 hrs_anuales = (
-                    horas_semanales_mineduc * 38
+                    horas_semanales_mineduc * 40 # semanas lectivas min. (sin JEC)
                     if isinstance(horas_semanales_mineduc, (int, float))
                     else horas_semanales_mineduc
                 )
@@ -336,7 +335,7 @@ def exportar_planes(planes=QuerySet, export_to=str):
 
             if (
                 nivel in ('3°M', '4°M')
-                and plan.asignatura_id.plan_diferencial
+                and plan.asignatura_id.areas_planes_diferenciales_id_id
             ):
                 horas_plan_diferencial_por_curso[curso_id] = (
                     horas_plan_diferencial_por_curso.get(curso_id, 0)
