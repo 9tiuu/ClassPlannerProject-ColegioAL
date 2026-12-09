@@ -58,7 +58,7 @@
 
                 <div class="flex flex-col w-full">
                     <label for="id_horas_plan_total" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Horas planificadas <b class="text-red-600">*</b></label>
-                    <input type="number" name="horas_plan_total" id="id_horas_plan_total" value="{{ form.horas_plan_total.value|floatformat:0 }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" min="0" step="0.5" max="40" placeholder="Ej: 30" required>
+                    <input type="number" name="horas_plan_total" id="id_horas_plan_total" value="{{ form.horas_plan_total.value|floatformat:0 }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" min="0" step="0.5" max="54" placeholder="Ej: 30" required>
 
                     {% if form.horas_plan_total.errors %}
                     <div class="mb-2">

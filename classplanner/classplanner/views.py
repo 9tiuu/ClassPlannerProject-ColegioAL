@@ -1545,11 +1545,11 @@ class DeleteAula(DeleteView):
     context_object_name = 'aula'
 
     def form_valid(self, form):
-            if BloqueDeClase.objects.filter(aula_id=self.object).exists():
-                messages.error(self.request, 'No se puede eliminar el aula porque tiene bloques de clase asignados.')
-                return redirect(self.get_success_url())
-            messages.success(self.request, '¡Aula eliminada con éxito!')
-            return super().form_valid(form)
+        if BloqueDeClase.objects.filter(aula_id=self.object).exists():
+            messages.error(self.request, 'No se puede eliminar el aula porque tiene bloques de clase asignados.')
+            return redirect(self.get_success_url())
+        messages.success(self.request, '¡Aula eliminada con éxito!')
+        return super().form_valid(form)
 
 # ----------------------------------- # ESTUDIANTES
 
@@ -3424,10 +3424,10 @@ def VerDetallesHorario(request, curso, anio):
         'horario': horario,
     })
 
-def validar_casillas(casillas, anio, ids_plan, jornada, horario=None):
-    if any(c['jornada'] != jornada for c in casillas):
-        return ['Hay horas de clase que no pertenecen a la jornada seleccionada.']
-
+# Se agregan curso_id y horario para identificar el curso que se está
+# planificando y excluir el horario actual cuando se está editando.
+def validar_casillas(casillas, anio, ids_plan, jornada, curso_id, horario=None):
+    
     errores = []
     docentes_ids = {c['docente_id'] for c in casillas}
 
@@ -3464,6 +3464,18 @@ def validar_casillas(casillas, anio, ids_plan, jornada, horario=None):
         c['carga'] = cargas_db.get(c['docente_id'])
         c['bloque'] = bloques_db.get((c['dia'], c['hora_inicio'], c['hora_termino']))
         c['aula'] = aulas_db.get(c['aula_id'])
+
+        # Se permite que las asignaturas electivas se asignen en una jornada
+        # diferente a la seleccionada. Las asignaturas normales deben respetarla.
+        if (
+            c['jornada'] != jornada
+            and (
+                not c['asignatura']
+                or c['asignatura'].areas_planes_diferenciales_id_id is None
+            )
+        ):
+            errores.append('Hay horas de clase que no pertenecen a la jornada seleccionada.')
+            datos_ok = False
 
         if not c['asignatura']:
             errores.append('Una asignatura seleccionada ya no existe.')
@@ -3503,42 +3515,121 @@ def validar_casillas(casillas, anio, ids_plan, jornada, horario=None):
             errores.append(f'{docente_db[d]} no tiene una carga horaria para el año {anio}.')
 
     if datos_ok:
+        # Se consultan las clases de otros horarios del mismo año para detectar
+        # conflictos de docentes, aulas y asignaturas en los mismos bloques.
         otros = BloqueDeClase.objects.filter(horario_id__anio_planificacion=anio)
+
+        # Al editar un horario, se excluyen sus propias clases de la consulta
+        # para evitar que entren en conflicto con los datos que se están modificando.
         if horario:
             otros = otros.exclude(horario_id=horario)
 
         bloque_ids = [c['bloque'].pk for c in casillas]
 
-        # el docente puede repetirse en el mismo bloque SOLO en este curso (las casillas son de un unico curso) si choca con otro curso muestra error
-        ocupados = {
-            (e.usuario_id.pk, e.bloque_id.pk): e
-            for e in otros.filter(usuario_id__in=list(cargas_db), bloque_id__in=bloque_ids)
-            .select_related('usuario_id', 'bloque_id', 'curso_id')
-        }
-        
+        # Se obtienen únicamente las clases existentes que coinciden con los
+        # bloques que se están intentando asignar.
+        clases_otros = list(
+            otros.filter(bloque_id__in=bloque_ids)
+            .select_related(
+                'usuario_id', 'bloque_id', 'curso_id',
+                'aula_id', 'asignatura_id'
+            )
+        )
+
         for c in casillas:
-            e = ocupados.get((c['docente_id'], c['bloque'].pk))
-            if e:
+            # Se identifican las clases existentes en el mismo bloque horario.
+            mismo_bloque = [
+                e for e in clases_otros
+                if e.bloque_id_id == c['bloque'].pk
+            ]
+
+            # Se comprueba si la asignatura que se intenta asignar es electiva.
+            es_electivo = (
+                c['asignatura'].areas_planes_diferenciales_id_id is not None
+            )
+
+            # Se buscan las clases existentes que corresponden a la misma
+            # asignatura electiva y que están en el mismo bloque.
+            misma_asignatura = [
+                e for e in mismo_bloque
+                if e.asignatura_id_id == c['asignatura_id']
+                and e.asignatura_id.areas_planes_diferenciales_id_id is not None
+            ]
+
+            # Se identifican los cursos que ya tienen asignada esa electiva.
+            cursos_asignatura = {
+                e.curso_id_id for e in misma_asignatura
+            }
+
+            # Se obtienen las asignaciones de esa electiva que pertenecen
+            # a cursos distintos del curso que se está planificando.
+            electivo_compartido = [
+                e for e in misma_asignatura
+                if e.curso_id_id != curso_id
+            ]
+
+            # Inicialmente no se permite compartir la asignatura.
+            puede_compartir = False
+
+            if es_electivo and electivo_compartido:
+
+                # Se impide que una misma electiva sea asignada a un tercer curso.
+                if len(cursos_asignatura) >= 2 and curso_id not in cursos_asignatura:
+                    errores.append(
+                        f'El electivo {c["asignatura"].nombres_asignatura_id.nombre} '
+                        f'ya está asignado a dos cursos en ese bloque. No puede agregarse a un tercer curso.'
+                    )
+
+                # Se permite compartir únicamente si todos los cursos existentes
+                # utilizan el mismo docente y la misma aula.
+                elif all(
+                    e.usuario_id_id == c['docente_id']
+                    and e.aula_id_id == c['aula'].pk
+                    for e in electivo_compartido
+                ):
+                    puede_compartir = True
+
+                # Si cambia el docente o el aula, no se permite compartir la electiva.
+                else:
+                    errores.append(
+                        f'El electivo {c["asignatura"].nombres_asignatura_id.nombre} '
+                        f'ya está asignado en ese bloque con otro docente o aula.'
+                    )
+
+            # Se valida si el docente ya está ocupado en el mismo bloque.
+            # Se excluye la clase electiva compartida cuando cumple las condiciones.
+            docente_ocupado = [
+                e for e in mismo_bloque
+                if e.usuario_id_id == c['docente_id']
+                and not (puede_compartir and e in electivo_compartido)
+            ]
+
+            # Se valida si el aula ya está ocupada en el mismo bloque.
+            # También se excluye la clase electiva que se permite compartir.
+            aula_ocupada = [
+                e for e in mismo_bloque
+                if e.aula_id_id == c['aula'].pk
+                and not (puede_compartir and e in electivo_compartido)
+            ]
+
+            # Si existe otro horario que utiliza al docente en ese bloque,
+            # se informa el conflicto.
+            if docente_ocupado:
+                e = docente_ocupado[0]
                 errores.append(
                     f'{c["carga"].usuario_id} ya tiene clase el {c["bloque"].get_dia_display()} '
                     f'a las {c["hora_inicio"]:%H:%M} en el curso {e.curso_id}.'
                 )
 
-        aulas_ocupadas = {
-            (e.aula_id.pk, e.bloque_id.pk): e
-            for e in otros.filter(
-                aula_id__in=[c['aula'].pk for c in casillas], bloque_id__in=bloque_ids
-            ).select_related('aula_id', 'bloque_id', 'curso_id')
-        }
-
-        for c in casillas:
-            e = aulas_ocupadas.get((c['aula'].pk, c['bloque'].pk))
-            if e:
+            # Si existe otro horario que utiliza el aula en ese bloque,
+            # se informa que el espacio no está disponible.
+            if aula_ocupada:
+                e = aula_ocupada[0]
                 errores.append(
                     f'El aula {c["aula"]} ya está ocupada el {c["bloque"].get_dia_display()} '
                     f'a las {c["hora_inicio"]:%H:%M} por el curso {e.curso_id}.'
                 )
-
+        
         errores += conflictos_no_lectivos(casillas, cargas_db)
 
         # Horas de contrato: bloques DISTINTOS de otros horarios + bloques distintos de este
@@ -3796,8 +3887,13 @@ def CreateHorario(request): # Pendiente: validar asignaturas asignadas en bloque
         errores['casillas'] += errores_casillas
         if not casillas:
             errores['casillas'].append('Asigne al menos una hora de clase.')
-        elif jornada in JORNADAS:
-            errores['casillas'] += validar_casillas(casillas, anio, ids_plan, jornada)
+
+        # Se ejecuta la validación de las casillas solamente cuando existe
+        # una jornada válida y se ha seleccionado un curso.
+        elif jornada in JORNADAS and curso:
+            # Se envía el ID del curso para controlar la cantidad de cursos
+            # que pueden compartir una misma asignatura electiva.
+            errores['casillas'] += validar_casillas(casillas, anio, ids_plan, jornada, curso.pk)
 
         if not any(errores.values()):
             with transaction.atomic():
@@ -3907,8 +4003,10 @@ def UpdateHorario(request, pk): # Pendiente: validar asignaturas asignadas en bl
         if not casillas:
             errores['casillas'].append('Asigne al menos una hora de clase.')
         elif anio is not None and not errores['casillas']:
+            # Se envía el ID del curso y el horario actual para validar
+            # los conflictos sin comparar el horario consigo mismo.
             errores['casillas'] += validar_casillas(
-                casillas, anio, ids_plan, jornada_sel, horario=horario
+                casillas, anio, ids_plan, jornada_sel, curso.pk, horario=horario
             )
 
         if not any(errores.values()):
