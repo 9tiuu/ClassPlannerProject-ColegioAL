@@ -19,7 +19,7 @@ class AnioPlanificacionForm(forms.ModelForm):
         error_messages={
             'required': 'Ingrese el año a planificar.',
             'invalid': 'Ingrese un año válido.',
-            'min_value': f'El año de planificación mínimo aceptado es {now().year+1}.',
+            'min_value': f'No puede ingresar el año actual ni años anteriores. El primer año disponible para planificación es {now().year + 1}.',
             'max_value': 'El año de planificación máximo aceptado es 2100.',
         },
     )
@@ -27,20 +27,24 @@ class AnioPlanificacionForm(forms.ModelForm):
     def clean(self):
         datos = super().clean()
         anio = datos.get('anio')
-        f_inicio = str(datos.get('fecha_inicio')).split('-')
-        f_termino = str(datos.get('fecha_termino')).split('-')
-        if not (f_inicio and f_termino):
+        f_inicio = datos.get('fecha_inicio')
+        f_termino = datos.get('fecha_termino')
+
+        if anio is None or f_inicio is None or f_termino is None:
             return datos
 
-        if date(int(f_inicio[0]),int(f_inicio[1]),int(f_inicio[2])).year > int(anio):
+        if anio <= now().year:
+            self.add_error('anio', 'El año de planificación debe ser posterior al año actual.')
+
+        if f_inicio.year > anio:
             self.add_error('fecha_inicio', 'El año de inicio no puede ser mayor al año de planificación.')
-        if not date(int(f_termino[0]),int(f_termino[1]),int(f_termino[2])).year == int(anio):
+
+        if f_termino.year != anio:
             self.add_error('fecha_termino', 'El año de termino debe ser el mismo que el año de planificación.')
-        if (
-            date(int(f_termino[0]),int(f_termino[1]),int(f_termino[2])).year
-            - date(int(f_inicio[0]),int(f_inicio[1]),int(f_inicio[2])).year
-        ) > 1:
+
+        if f_termino.year - f_inicio.year > 1:
             self.add_error('fecha_inicio', 'El periodo de planificación debe durar menos de 1 año.')
+
         return datos
 
     class Meta:
