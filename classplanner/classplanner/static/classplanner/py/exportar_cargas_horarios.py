@@ -746,7 +746,7 @@ def _crear_tabla_horario(
                 aula = clase.aula_id.nombre if clase.aula_id else ''
                 contenido = (
                     '<b>{}</b><br/><font size="6.5">'
-                    'Prof.: {}<br/>Aula: {}</font>'.format(
+                    'Prof.: {}<br/>{}</font>'.format(
                         escape(str(asignatura.nombres_asignatura_id)),
                         escape(nombre_docente),
                         escape(str(aula)),

@@ -1498,19 +1498,35 @@ class ListAula(ListView):
     template_name = 'classplanner/aulas/aulalist.html'
     context_object_name = 'aulas'
 
-    def get_queryset(self):
-        periodo_actual = AnioPlanificacion.objects.filter(
-            activo=True
-        ).first()
+    def get_periodos(self):
+        return list(
+            AnioPlanificacion.objects.order_by('-anio').values_list('anio', flat=True)
+        )
 
-        if not periodo_actual:
-            return Aula.objects.filter(
-                anio_planificacion__isnull=True
-            ).prefetch_related('curso_id')
+    def get_periodo_seleccionado(self):
+        periodos = self.get_periodos()
+        periodo = self.request.GET.get('periodo')
+        if periodo and periodo.isdecimal() and int(periodo) in periodos:
+            return int(periodo)
+        return periodos[0] if periodos else None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['periodos'] = self.get_periodos()
+        context['periodo_seleccionado'] = self.get_periodo_seleccionado()
+        return context
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+
+        periodo = self.get_periodo_seleccionado()
+        if periodo is None:
+            queryset = queryset.none()
+        else:
+            queryset = queryset.filter(anio_planificacion__anio=periodo)
 
         return Aula.objects.filter(
-            Q(anio_planificacion=periodo_actual) |
-            Q(anio_planificacion__isnull=True)
+            anio_planificacion__anio=periodo
         ).prefetch_related('curso_id')
 
 @method_decorator(login_required, name='dispatch')
@@ -2946,7 +2962,7 @@ class ListCargaHoraria(ListView):
             return CargaHoraria.objects.none()
 
         periodo_actual = periodo_actual.anio
-        queryset = CargaHoraria.objects.filter(anio_planificacion=periodo_actual)
+        queryset = CargaHoraria.objects.filter(anio_planificacion=periodo_actual, usuario_id__is_active=True)
         return queryset
 
 DIAS_CODIGO = {1: 'L', 2: 'M', 3: 'X', 4: 'J', 5: 'V'}

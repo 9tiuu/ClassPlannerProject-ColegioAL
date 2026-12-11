@@ -124,6 +124,8 @@
                                     class="rounded border-slate-300 text-blue-600 focus:ring-blue-600">
                                 {{ option.data.label }}
                             </label>
+                            {% empty %}
+                            <p class="flex items-center gap-2 text-sm text-slate-700 dark:text-white">No hay cursos disponibles</p>
                             {% endfor %}
                         </div>
                     </div>

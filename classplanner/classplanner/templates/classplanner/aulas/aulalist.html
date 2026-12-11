@@ -151,6 +151,30 @@
                     </svg>
                 </div>
 
+                {% if request.user.rol.name != 'Docente' %}
+                <form method="GET" action="{% url 'aulas' %}" class="px-2 flex items-center gap-2 w-full">
+                    <div class="md:w-auto w-full flex md:flex-row flex-col gap-2 md:mt-0 mt-4">
+                        <select name="periodo" id="periodo" onchange="this.form.submit()" data-hs-select ='{
+                                "placeholder": "Seleccione un periodo...",
+                                "toggleTag": "<button type=\"button\" aria-expanded=\"false\"></button>",
+                                "toggleClasses": "flex md:w-96 w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-700 dark:text-white",
+                                "dropdownClasses": "dark:text-white bg-white dark:bg-[#141826] z-50 w-full max-h-72 p-1 space-y-0.5 bg-select border border-slate-300 dark:border-slate-700 border-select-line rounded-lg shadow-xl overflow-hidden overflow-y-auto focus:outline-hidden [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-none [&::-webkit-scrollbar-track]:bg-scrollbar-track [&::-webkit-scrollbar-thumb]:bg-scrollbar-thumb",
+                                "optionClasses": "py-2 px-4 w-full text-sm text-select-item-foreground cursor-pointer hover:bg-gray-100 dark:hover:bg-[#1d2236] hs-selected:bg-blue-50 dark:hs-selected:bg-blue-600/40 rounded focus:outline-hidden focus:bg-select-item-focus hs-select-disabled:pointer-events-none hs-select-disabled:opacity-50",
+                                "optionTemplate": "<div class=\"flex justify-between items-center w-full\"><span data-title></span><span class=\"hidden hs-selected:block\"><svg class=\"shrink-0 size-3.5 text-white\" xmlns=\"http://wwww.w3.org/2000/svg\" width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"20 6 9 17 4 12\"/></svg></span></div>",
+                                "optgroupTag": "<div></div>",
+                                "optgroupClasses": "py-2 px-4 w-full text-xs font-semibold text-blue-600 dark:text-blue-500 uppercase",
+                                "extraMarkup": "<div class=\"absolute text-muted-foreground-1 dark:text-white top-1/2 right-3 inset-e-3 -translate-y-1/2\"><svg class=\"shrink-0 size-3.5 text-muted-foreground-1\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/></svg></div>"
+                            }' class="hidden">
+                            <optgroup label="Periodos creados">
+                                {% for p in periodos %}
+                                    <option value="{{ p }}" {% if p == periodo_seleccionado %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </optgroup>
+                        </select>
+                    </div>
+                </form>
+                {% endif %}
+
             </div>
 
             {% if aulas %}
@@ -203,7 +227,7 @@
                                 {% endif %}
                             </td>
 
-                            <td name="search" class="px-6 py-4 whitespace-nowrap">
+                            <td class="px-6 py-4 whitespace-nowrap">
                                 {{ aula.cupos }} alumnos
                             </td>
 
