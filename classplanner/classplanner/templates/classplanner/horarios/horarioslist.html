@@ -73,7 +73,15 @@
                 </div>
             </form>
             {% else %}
-            <div></div>
+                <div class="flex md:flex-row flex-col w-full gap-2">
+                    {% if request.user.rol.name != 'Docente' %}
+                        <a href="{% url 'horarioshistorico' %}" class="flex md:w-auto w-full bg-slate-200 hover:bg-slate-300 dark:bg-[#262d48] dark:hover:bg-[#1d2236] items-center justify-center cursor-pointer text-sm rounded-lg hover:transition transition hover:duration-200 duration-200 px-8 py-3 font-semibold">
+                            <p class="w-max text-slate-700 dark:text-white text-sm font-semibold">
+                                Ver históricos
+                            </p>
+                        </a>
+                    {% endif %}
+                </div>
             {% endif %}
 
             <div class="flex justify-end gap-2">
@@ -229,7 +237,7 @@
             </svg>
             <p class="mt-3 md:text-xl font-semibold text-slate-600 dark:text-white uppercase">No hay horarios por mostrar</p>
             <p class="mt-1 text-sm dark:text-[#a8b2d2] text-slate-500">No se encontraron horarios registrados.</p>
-            <a href="{% url 'horariocreate' %}" class="mt-1 text-sm text-blue-500 hover:underline">Crear horario<a>
+            <a href="{% url 'horariocreate' %}" class="mt-1 text-sm text-blue-600 dark:text-blue-500 hover:underline">Crear horario<a>
         </div>
         {% endif %}
     </div>
