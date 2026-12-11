@@ -226,6 +226,7 @@ def SeleccionarPlanificacion(request, pk):
     with transaction.atomic():
         AnioPlanificacion.objects.filter(activo=True).update(activo=False)  # desactivar todos los periodos
         AnioPlanificacion.objects.filter(pk=periodo.pk).update(activo=True) # activar el periodo seleccionado
+        Aula.objects.all().update(anio_planificacion=periodo) # Asignar el año seleccionado a todas las aulas
 
     messages.success(request, '¡Periodo de planificación activado!')
     return redirect('planificacion')
@@ -368,6 +369,27 @@ def datos_dashboard_admin(anio=None):
         .select_related('usuario_id')
         .order_by('-hrs_contrato')[:5]
     )
+    docentes_ley = []
+    for c in cargas:
+        contrato = c.hrs_contrato or 0
+        lectivas = c.hrs_aula or 0
+        no_lectivas = (c.hrs_cd or 0) + (c.hrs_aa or 0)
+
+        if contrato > 0:
+            porcentaje_lectivas = round((lectivas / contrato) * 100, 1)
+            porcentaje_no_lectivas = round((no_lectivas / contrato) * 100, 1)
+        else:
+            porcentaje_lectivas = 0
+            porcentaje_no_lectivas = 0
+
+        docentes_ley.append({
+            'nombre': f'{c.usuario_id.name} {c.usuario_id.last_name}',
+            'hrs_contrato': contrato,
+            'hrs_lectivas': lectivas,
+            'hrs_no_lectivas': no_lectivas,
+            'porcentaje_lectivas': porcentaje_lectivas,
+            'porcentaje_no_lectivas': porcentaje_no_lectivas,
+        })
     total_docentes = Usuario.objects.filter( # Los datos generales se obtienen directamente de la DB
         rol__name='Docente',
         is_active=True,
@@ -410,6 +432,7 @@ def datos_dashboard_admin(anio=None):
             'a': [por_nivel[n]['A'] for n in orden],
             'b': [por_nivel[n]['B'] for n in orden],
         },
+        'docentes_ley': docentes_ley,
     }
 
 def nombre_asignatura(asignatura):
@@ -1469,7 +1492,6 @@ class DeleteCurso(DeleteView):
         return response
 
 # ----------------------------------- # AULAS
-
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root', 'Administrador', 'Director'), name='dispatch')
 class ListAula(ListView):
@@ -1477,11 +1499,36 @@ class ListAula(ListView):
     template_name = 'classplanner/aulas/aulalist.html'
     context_object_name = 'aulas'
 
-    def get_queryset(self):
-        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
-        queryset = Aula.objects.filter(curso_id__anio_planificacion=periodo_actual)
+    def get_periodos(self):
+        return list(
+            AnioPlanificacion.objects.order_by('-anio').values_list('anio', flat=True)
+        )
 
-        return queryset.prefetch_related('curso_id')
+    def get_periodo_seleccionado(self):
+        periodos = self.get_periodos()
+        periodo = self.request.GET.get('periodo')
+        if periodo and periodo.isdecimal() and int(periodo) in periodos:
+            return int(periodo)
+        return periodos[0] if periodos else None
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['periodos'] = self.get_periodos()
+        context['periodo_seleccionado'] = self.get_periodo_seleccionado()
+        return context
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+
+        periodo = self.get_periodo_seleccionado()
+        if periodo is None:
+            queryset = queryset.none()
+        else:
+            queryset = queryset.filter(anio_planificacion__anio=periodo)
+
+        return Aula.objects.filter(
+            anio_planificacion__anio=periodo
+        ).prefetch_related('curso_id')
 
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root'), name='dispatch')
@@ -1493,7 +1540,7 @@ class CreateAula(CreateView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
-        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
+
         orden_nivel = Case(
             *[
                 When(nivel=nivel, then=Value(posicion))
@@ -1501,12 +1548,33 @@ class CreateAula(CreateView):
             ],
             output_field=IntegerField(),
         )
-        form.fields["curso_id"].queryset = (
-            Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
+
+        form.fields['curso_id'].queryset = (
+            form.fields['curso_id'].queryset.order_by(orden_nivel)
         )
+
         return form
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        sector = self.request.POST.get('sector') or self.request.GET.get('seccion')
+
+        context['sector'] = sector if sector in ('1', '2', '3') else ''
+
+        return context
+
     def form_valid(self, form):
+        periodo_actual = AnioPlanificacion.objects.filter(
+            activo=True
+        ).first()
+
+        if not periodo_actual:
+            form.add_error(None, 'No existe un año de planificación activo.')
+            return self.form_invalid(form)
+
+        form.instance.anio_planificacion = periodo_actual
+
         messages.success(self.request, '¡Aula creada con éxito!')
         return super().form_valid(form)
 
@@ -1521,7 +1589,7 @@ class UpdateAula(UpdateView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
-        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
+
         orden_nivel = Case(
             *[
                 When(nivel=nivel, then=Value(posicion))
@@ -1529,11 +1597,13 @@ class UpdateAula(UpdateView):
             ],
             output_field=IntegerField(),
         )
-        form.fields["curso_id"].queryset = (
-            Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
+
+        form.fields['curso_id'].queryset = (
+            form.fields['curso_id'].queryset.order_by(orden_nivel)
         )
+
         return form
-    
+
     def form_valid(self, form):
         messages.success(self.request, '¡Aula actualizada con éxito!')
         return super().form_valid(form)
@@ -1548,20 +1618,51 @@ class DeleteAula(DeleteView):
 
     def form_valid(self, form):
         if BloqueDeClase.objects.filter(aula_id=self.object).exists():
-            messages.error(self.request, 'No se puede eliminar el aula porque tiene bloques de clase asignados.')
+            messages.error(
+                self.request,
+                'No se puede eliminar el aula porque tiene bloques de clase asignados.'
+            )
             return redirect(self.get_success_url())
+
         messages.success(self.request, '¡Aula eliminada con éxito!')
         return super().form_valid(form)
 
 # ----------------------------------- # ESTUDIANTES
+def error_cupo_curso(curso, estudiante=None):
+    aula = Aula.objects.filter(curso_id=curso).first()
+
+    # Si el curso no tiene un aula asignada, no se aplica este límite.
+    if aula is None:
+        return None
+    estudiantes = Estudiante.objects.filter(
+        curso_id=curso,
+        is_active=True,
+    )
+
+    # Al editar, no contamos al estudiante que estamos modificando.
+    if estudiante is not None:
+        estudiantes = estudiantes.exclude(rut=estudiante.rut)
+
+    cantidad = estudiantes.count()
+    if cantidad >= aula.cupos:
+        return (
+            f'No se puede realizar la operación. El curso {curso} '
+            f'ha alcanzado la capacidad máxima del aula {aula.nombre}: '
+            f'{aula.cupos} alumnos.'
+        )
+    return None
 
 @login_required
 @roles_required('root', 'Administrador', 'Director')
 @periodo_planificacion_required()
 def AscenderEstudiantes(request):
     periodo_actual = AnioPlanificacion.objects.filter(activo=True).get()
-    queryset = Curso.objects.filter(anio_planificacion=periodo_actual)
-    estudiantes = Estudiante.objects.all()
+    queryset = Curso.objects.filter(
+        anio_planificacion=periodo_actual
+    )
+    estudiantes = list(
+        Estudiante.objects.select_related('curso_id').all()
+    )
     orden_nivel = Case(
         *[
             When(nivel=nivel, then=posicion)
@@ -1573,23 +1674,48 @@ def AscenderEstudiantes(request):
     for curso_id, nivel, letra in queryset.order_by(
         orden_nivel, 'letra', 'pk'
     ).values_list('id', 'nivel', 'letra'):
-        cursos_por_nivel.setdefault(nivel, []).append((curso_id, letra))
 
+        cursos_por_nivel.setdefault(nivel, []).append(
+            (curso_id, letra)
+        )
     niveles = list(Curso.Nivel.values)
     nivel_siguiente = {
         niveles[i]: niveles[i + 1]
         for i in range(len(niveles) - 1)
     }
+
+    # AULAS ASIGNADAS A LOS CURSOS
+    aulas_por_curso = {}
+    aulas = Aula.objects.filter(
+        anio_planificacion=periodo_actual
+    ).prefetch_related('curso_id')
+
+    for aula in aulas:
+        for curso in aula.curso_id.all():
+            aulas_por_curso[curso.pk] = aula
+
+    # SIMULAR EL ASCENSO
+    cambios = []
+    ocupacion_por_curso = {}
     niveles_destino_faltantes = set()
-    with transaction.atomic():
-        for estudiante in estudiantes.select_related('curso_id'):
-            next_nivel = nivel_siguiente.get(estudiante.curso_id.nivel)
-            if next_nivel:
-                cursos_destino = cursos_por_nivel.get(next_nivel)
-                if not cursos_destino:
-                    niveles_destino_faltantes.add(next_nivel)
-                    continue
-                next_curso_id = next(
+
+    for estudiante in estudiantes:
+        next_nivel = nivel_siguiente.get(
+            estudiante.curso_id.nivel
+        )
+        if next_nivel:
+            cursos_destino = cursos_por_nivel.get(next_nivel)
+            if not cursos_destino:
+                niveles_destino_faltantes.add(next_nivel)
+
+                # El estudiante permanece en su curso actual.
+                curso_destino_id = estudiante.curso_id_id
+
+                cambios.append(
+                    (estudiante, None, False)
+                )
+            else:
+                curso_destino_id = next(
                     (
                         curso_id
                         for curso_id, letra in cursos_destino
@@ -1597,20 +1723,98 @@ def AscenderEstudiantes(request):
                     ),
                     cursos_destino[0][0],
                 )
+                cambios.append(
+                    (estudiante, curso_destino_id, False)
+                )
+
+            # Solo contamos estudiantes activos.
+            if estudiante.is_active:
+                ocupacion_por_curso[curso_destino_id] = (
+                    ocupacion_por_curso.get(curso_destino_id, 0) + 1
+                )
+
+        else:
+            # Último nivel: el estudiante será desactivado.
+            cambios.append(
+                (estudiante, None, True)
+            )
+
+    # VALIDAR CAPACIDAD DE CADA CURSO
+    cursos = Curso.objects.in_bulk(
+        ocupacion_por_curso.keys()
+    )
+
+    errores_cupo = []
+
+    for curso_id, cantidad in ocupacion_por_curso.items():
+
+        aula = aulas_por_curso.get(curso_id)
+
+        # Si el curso no tiene aula, no se aplica límite.
+        if aula is None:
+            continue
+
+        if cantidad > aula.cupos:
+            curso = str(cursos[curso_id]).replace('"', '').replace("'", '')
+
+            errores_cupo.append(
+                f'{curso}: {cantidad}/{aula.cupos} alumnos '
+                f'({aula.nombre})'
+            )
+
+    # Si algún curso supera su capacidad, no se realiza ningún cambio.
+    if errores_cupo:
+        messages.error(
+            request,
+            'No se puede realizar el ascenso porque se superaría '
+            'la capacidad de las siguientes aulas: '
+            + '; '.join(errores_cupo)
+        )
+
+        return redirect('estudiantes')
+
+    # EJECUTAR EL ASCENSO
+    with transaction.atomic():
+
+        for estudiante, curso_destino_id, egresa in cambios:
+
+            if egresa:
+
                 Estudiante.objects.filter(
                     rut=estudiante.rut,
                     curso_id_id=estudiante.curso_id_id,
-                ).update(curso_id_id=next_curso_id, promedio=0)
-            else: Estudiante.objects.filter(
-                                rut=estudiante.rut,
-                                curso_id_id=estudiante.curso_id_id,
-                            ).update(is_active=False)
+                ).update(
+                    is_active=False
+                )
 
-    messages.success(request, '¡Cursos de estudiantes cambiados con éxito!')
+            elif curso_destino_id is not None:
+
+                if curso_destino_id != estudiante.curso_id_id:
+
+                    Estudiante.objects.filter(
+                        rut=estudiante.rut,
+                        curso_id_id=estudiante.curso_id_id,
+                    ).update(
+                        curso_id_id=curso_destino_id,
+                        promedio=0,
+                    )
+
+                    PromedioAsignatura.objects.filter(
+                        estudiante_id=estudiante.rut
+                    ).delete()
+
+    messages.success(
+        request,
+        '¡Cursos de estudiantes cambiados con éxito!'
+    )
     if niveles_destino_faltantes:
+
         niveles_faltantes = ', '.join(
-            nivel for nivel in niveles if nivel in niveles_destino_faltantes
+            nivel
+            for nivel in niveles
+            if nivel in niveles_destino_faltantes
         )
+
         messages.warning(
             request,
             'No se realizaron cambios a algunos estudiantes porque faltan '
@@ -1671,7 +1875,7 @@ class CreateEstudiante(CreateView):
             Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
         )
         return form
-        
+
     def form_valid(self, form):
         rut = form.cleaned_data.get('rut')
         try:
@@ -1692,6 +1896,13 @@ class CreateEstudiante(CreateView):
         apellido_m = form.cleaned_data.get('apellido_m')
         if not re.match(r'^[A-Za-záéíóúÁÉÍÓÚ\s]+$', apellido_m):
             form.add_error('apellido_m', 'El apellido solo puede contener letras y espacios.')
+            return self.form_invalid(form)
+        curso = form.cleaned_data['curso_id']
+
+        error_cupo = error_cupo_curso(curso)
+
+        if error_cupo:
+            form.add_error('curso_id', error_cupo)
             return self.form_invalid(form)
 
         form.instance.nombre = form.cleaned_data['nombre'].title()
@@ -1723,7 +1934,7 @@ class UpdateEstudiante(UpdateView):
             Curso.objects.filter(anio_planificacion=periodo_actual).order_by(orden_nivel)
         )
         return form
-    
+
     def get_object(self, queryset=None):
         e = get_object_or_404(
             Estudiante,
@@ -1749,6 +1960,17 @@ class UpdateEstudiante(UpdateView):
         if not re.match(r'^[A-Za-záéíóúÁÉÍÓÚ\s]+$', apellido_m):
             form.add_error('apellido_m', 'El apellido solo puede contener letras y espacios.')
             return self.form_invalid(form)
+        curso_nuevo = form.cleaned_data['curso_id']
+
+        if self.object.is_active:
+            error_cupo = error_cupo_curso(
+                curso_nuevo,
+                estudiante=self.object
+            )
+
+            if error_cupo:
+                form.add_error('curso_id', error_cupo)
+                return self.form_invalid(form)
         
         Estudiante.objects.filter(
             rut=self.kwargs['rut'],
@@ -2741,7 +2963,7 @@ class ListCargaHoraria(ListView):
             return CargaHoraria.objects.none()
 
         periodo_actual = periodo_actual.anio
-        queryset = CargaHoraria.objects.filter(anio_planificacion=periodo_actual)
+        queryset = CargaHoraria.objects.filter(anio_planificacion=periodo_actual, usuario_id__is_active=True)
         return queryset
 
 DIAS_CODIGO = {1: 'L', 2: 'M', 3: 'X', 4: 'J', 5: 'V'}

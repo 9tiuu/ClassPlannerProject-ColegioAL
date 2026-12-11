@@ -6,102 +6,376 @@
 
 {% block content %}
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
-    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Colegio</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Aulas</a></p>
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400">
+        <a class="hover:underline" href="{% url 'home' %}">Colegio</a> /
+        <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Aulas</a>
+    </p>
     <h2 class="mb-2 text-4xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Distribución de aulas</h2>
     <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Selecciona un sector del plano para consultar y administrar sus aulas.</p>
 </div>
 
 <div class="px-3 pt-4 sm:px-4">
-    <div class="flex h-[calc(100dvh-16rem)] min-w-0 gap-3 overflow-hidden rounded-lg border border-slate-300 p-2 dark:border-slate-700 sm:p-3">
+    <div class="mb-3 flex flex-col justify-between gap-4 md:flex-row">
+        <div class="flex flex-wrap gap-2">
 
-        <section id="section-list-panel" aria-label="Lista de aulas del sector seleccionado" class="hidden w-full shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-[#141826] md:w-64 lg:w-72">
-            <div class="flex shrink-0 items-start justify-between gap-2 border-b border-slate-300 bg-gray-50 p-3 dark:border-slate-800 dark:bg-[#10141f] sm:p-4">
-                <div class="min-w-0">
-                    <p class="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#a8b2d2]">Administración</p>
-                    <h2 id="selected-section-title" class="text-lg font-bold text-[#234FA8] dark:text-blue-400">Sector 1</h2>
-                    <p id="selected-section-subtitle" class="mt-1 text-xs text-slate-500 dark:text-[#a8b2d2]">Aulas registradas en este sector</p>
-                </div>
-                <button type="button" id="close-section-list" aria-label="Cerrar lista" title="Cerrar lista" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-[#a8b2d2] dark:hover:bg-slate-800 dark:hover:text-white"><i class="bi bi-x-lg text-lg"></i></button>
-            </div>
+            <button type="button" id="btn-vista-distribucion"
+                class="flex items-center justify-center gap-2 rounded-lg bg-sky-600 px-6 py-3 text-center text-sm font-semibold text-white transition duration-300 hover:bg-sky-700">
+                <i class="bi bi-map"></i>
+                Distribución
+            </button>
 
-            <div id="section-list-scroll" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-                <div id="section-list" class="grid grid-cols-1 content-start gap-3"></div>
-                <p id="section-list-empty" class="hidden px-2 py-10 text-center text-sm text-slate-500 dark:text-[#a8b2d2]"><i class="bi bi-door-closed mb-3 block text-3xl"></i>No hay aulas registradas en este sector.</p>
-            </div>
+            <button type="button" id="btn-vista-listado"
+                class="flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 text-center text-sm font-semibold text-slate-600 transition duration-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-[#141826] dark:text-[#a8b2d2] dark:hover:bg-slate-800">
+                <i class="bi bi-list-ul"></i>
+                Listado
+            </button>
 
-            {% if request.user.rol.name == 'root' %}
-            <div class="shrink-0 border-t border-slate-300 bg-white p-3 dark:border-slate-800 dark:bg-[#141826] sm:p-4">
-                <a href="{% url 'aulacreate' %}" id="create-aula-link" class="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-3 text-sm font-semibold text-white transition duration-300 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600">+ Nueva Aula</a>
-            </div>
-            {% endif %}
-        </section>
+        </div>
 
-        <main id="plano-colegio" class="grid h-full min-h-0 min-w-0 flex-1 grid-cols-4 grid-rows-4 gap-2 overflow-hidden rounded-lg border border-slate-300 bg-white p-2 dark:border-slate-800 dark:bg-[#141826] sm:gap-3 sm:p-3 md:grid-cols-12 md:grid-rows-6">
-            <section data-section="1" class="relative col-span-4 row-start-1 min-h-0 min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-gray-100 dark:border-slate-800 dark:bg-[#1d2236a1] md:col-span-12 md:row-span-2 md:row-start-1">
-                <div class="absolute left-2 right-2 top-2 flex items-start justify-between gap-1 sm:left-3 sm:right-3 sm:top-3">
-                    <h2 class="text-xs font-bold text-[#234FA8] dark:text-blue-400 sm:text-sm md:text-base">Sector 1</h2>
-                    <span data-count class="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">0</span>
-                </div>
-                <button type="button" data-open-section="1" aria-label="Ver aulas del sector 1" aria-pressed="false" title="Ver aulas del sector 1" class="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-slate-300 bg-blue-100 text-blue-800 shadow-sm transition hover:scale-110 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:border-slate-800 dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 sm:h-12 sm:w-12 md:h-14 md:w-14"><i class="bi bi-door-open text-lg sm:text-xl md:text-2xl"></i></button>
-            </section>
+        {% if request.user.rol.name == 'root' %}
+        <div class="flex">
+            <a href="{% url 'aulacreate' %}" id="create-aula-link" onclick="window.location.assign(this.href);"
+                class="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-center text-sm font-semibold text-white transition duration-300 hover:bg-blue-800">
+                <i class="bi bi-plus-lg"></i>
+                Nueva Aula
+            </a>
+        </div>
+        {% endif %}
 
-            <section data-section="2" class="relative col-span-2 row-span-2 row-start-2 min-h-0 min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-gray-100 dark:border-slate-800 dark:bg-[#1d2236a1] md:col-span-3 md:col-start-1 md:row-span-4 md:row-start-3">
-                <div class="absolute left-2 right-2 top-2 flex items-start justify-between gap-1 sm:left-3 sm:right-3 sm:top-3">
-                    <h2 class="text-xs font-bold text-[#234FA8] dark:text-blue-400 sm:text-sm md:text-base">Sector 2</h2>
-                    <span data-count class="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">0</span>
-                </div>
-                <button type="button" data-open-section="2" aria-label="Ver aulas del sector 2" aria-pressed="false" title="Ver aulas del sector 2" class="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-slate-300 bg-blue-100 text-blue-800 shadow-sm transition hover:scale-110 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:border-slate-800 dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 sm:h-12 sm:w-12 md:h-14 md:w-14"><i class="bi bi-door-open text-lg sm:text-xl md:text-2xl"></i></button>
-            </section>
-
-            <div class="relative cursor-not-allowed col-span-2 col-start-3 row-start-2 flex min-h-0 min-w-0 items-center justify-center rounded-lg bg-amber-400 bg-opacity-20 px-1 py-2 text-center dark:bg-bg-yellow-400 dark:bg-opacity-20 md:col-span-5 md:col-start-4 md:row-span-2 md:row-start-3">
-                <div class="flex flex-col items-center gap-1"><span class="flex h-8 w-8 items-center justify-center rounded-full bg-amber-300 text-black sm:h-10 sm:w-10"><i class="bi bi-shield-check text-lg sm:text-2xl"></i></span><span class="text-[10px] font-bold text-slate-900 dark:text-white sm:text-xs md:text-sm">Zona segura</span></div>
-            </div>
-
-            <div class="cursor-not-allowed col-span-2 col-start-3 row-start-3 flex min-h-0 min-w-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 px-1 py-2 text-center dark:border-slate-800 dark:bg-[#1c2239] md:col-span-4 md:col-start-9 md:row-span-2 md:row-start-3">
-                <div class="flex flex-col items-center gap-1"><i class="bi bi-box-arrow-right text-lg text-slate-500 dark:text-[#a8b2d2] sm:text-2xl"></i><span class="text-xs font-bold text-slate-700 dark:text-white sm:text-sm">Salida</span></div>
-            </div>
-
-            <section data-section="3" class="relative col-span-4 row-start-4 min-h-0 min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-gray-100 dark:border-slate-800 dark:bg-[#1d2236a1] md:col-span-9 md:col-start-4 md:row-span-2 md:row-start-5">
-                <div class="absolute left-2 right-2 top-2 flex items-start justify-between gap-1 sm:left-3 sm:right-3 sm:top-3">
-                    <h2 class="text-xs font-bold text-[#234FA8] dark:text-blue-400 sm:text-sm md:text-base">Sector 3</h2>
-                    <span data-count class="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">0</span>
-                </div>
-                <button type="button" data-open-section="3" aria-label="Ver aulas del sector 3" aria-pressed="false" title="Ver aulas del sector 3" class="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-slate-300 bg-blue-100 text-blue-800 shadow-sm transition hover:scale-110 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:border-slate-800 dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 sm:h-12 sm:w-12 md:h-14 md:w-14"><i class="bi bi-door-open text-lg sm:text-xl md:text-2xl"></i></button>
-            </section>
-        </main>
     </div>
 
+    <!-- VISTA DE DISTRIBUCIÓN -->
+    <div id="vista-distribucion-contenido">
+        <div class="flex h-[calc(100dvh-16rem)] min-w-0 gap-3 overflow-hidden rounded-lg border border-slate-300 p-2 dark:border-slate-700 sm:p-3">
+
+            <section id="section-list-panel" aria-label="Lista de aulas del sector seleccionado" class="hidden w-full shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-[#141826] md:w-64 lg:w-72">
+                <div class="flex shrink-0 items-start justify-between gap-2 border-b border-slate-300 bg-gray-50 p-3 dark:border-slate-800 dark:bg-[#10141f] sm:p-4">
+                    <div class="min-w-0">
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#a8b2d2]">Administración</p>
+                        <h2 id="selected-section-title" class="text-lg font-bold text-[#234FA8] dark:text-blue-400">Sector 1</h2>
+                        <p id="selected-section-subtitle" class="mt-1 text-xs text-slate-500 dark:text-[#a8b2d2]">Aulas registradas en este sector</p>
+                    </div>
+                    <button type="button" id="close-section-list" aria-label="Cerrar lista" title="Cerrar lista" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-[#a8b2d2] dark:hover:bg-slate-800 dark:hover:text-white">
+                        <i class="bi bi-x-lg text-lg"></i>
+                    </button>
+                </div>
+
+                <div id="section-list-scroll" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+                    <div id="section-list" class="grid grid-cols-1 content-start gap-3"></div>
+                    <p id="section-list-empty" class="hidden px-2 py-10 text-center text-sm text-slate-500 dark:text-[#a8b2d2]">
+                        <i class="bi bi-door-closed mb-3 block text-3xl"></i>
+                        No hay aulas registradas en este sector.
+                    </p>
+                </div>
+            </section>
+
+            <main id="plano-colegio" class="grid h-full min-h-0 min-w-0 flex-1 grid-cols-4 grid-rows-4 gap-2 overflow-hidden rounded-lg border border-slate-300 bg-white p-2 dark:border-slate-800 dark:bg-[#141826] sm:gap-3 sm:p-3 md:grid-cols-12 md:grid-rows-6">
+
+                <section data-section="1" class="relative col-span-4 row-start-1 min-h-0 min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-gray-100 dark:border-slate-800 dark:bg-[#1d2236a1] md:col-span-12 md:row-span-2 md:row-start-1">
+                    <div class="absolute left-2 right-2 top-2 flex items-start justify-between gap-1 sm:left-3 sm:right-3 sm:top-3">
+                        <h2 class="text-xs font-bold text-[#234FA8] dark:text-blue-400 sm:text-sm md:text-base">Sector 1</h2>
+                        <span data-count class="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">0</span>
+                    </div>
+                    <button type="button" data-open-section="1" aria-label="Ver aulas del sector 1" aria-pressed="false" title="Ver aulas del sector 1" class="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-slate-300 bg-blue-100 text-blue-800 shadow-sm transition hover:scale-110 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:border-slate-800 dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 sm:h-12 sm:w-12 md:h-14 md:w-14">
+                        <i class="bi bi-door-open text-lg sm:text-xl md:text-2xl"></i>
+                    </button>
+                </section>
+
+                <section data-section="2" class="relative col-span-2 row-span-2 row-start-2 min-h-0 min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-gray-100 dark:border-slate-800 dark:bg-[#1d2236a1] md:col-span-3 md:col-start-1 md:row-span-4 md:row-start-3">
+                    <div class="absolute left-2 right-2 top-2 flex items-start justify-between gap-1 sm:left-3 sm:right-3 sm:top-3">
+                        <h2 class="text-xs font-bold text-[#234FA8] dark:text-blue-400 sm:text-sm md:text-base">Sector 2</h2>
+                        <span data-count class="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">0</span>
+                    </div>
+                    <button type="button" data-open-section="2" aria-label="Ver aulas del sector 2" aria-pressed="false" title="Ver aulas del sector 2" class="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-slate-300 bg-blue-100 text-blue-800 shadow-sm transition hover:scale-110 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:border-slate-800 dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 sm:h-12 sm:w-12 md:h-14 md:w-14">
+                        <i class="bi bi-door-open text-lg sm:text-xl md:text-2xl"></i>
+                    </button>
+                </section>
+
+                <div class="relative cursor-not-allowed col-span-2 col-start-3 row-start-2 flex min-h-0 min-w-0 items-center justify-center rounded-lg bg-amber-400 bg-opacity-20 px-1 py-2 text-center dark:bg-bg-yellow-400 dark:bg-opacity-20 md:col-span-5 md:col-start-4 md:row-span-2 md:row-start-3">
+                    <div class="flex flex-col items-center gap-1">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-amber-300 text-black sm:h-10 sm:w-10">
+                            <i class="bi bi-shield-check text-lg sm:text-2xl"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-slate-900 dark:text-white sm:text-xs md:text-sm">Zona segura</span>
+                    </div>
+                </div>
+
+                <div class="cursor-not-allowed col-span-2 col-start-3 row-start-3 flex min-h-0 min-w-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 px-1 py-2 text-center dark:border-slate-800 dark:bg-[#1c2239] md:col-span-4 md:col-start-9 md:row-span-2 md:row-start-3">
+                    <div class="flex flex-col items-center gap-1">
+                        <i class="bi bi-box-arrow-right text-lg text-slate-500 dark:text-[#a8b2d2] sm:text-2xl"></i>
+                        <span class="text-xs font-bold text-slate-700 dark:text-white sm:text-sm">Salida</span>
+                    </div>
+                </div>
+
+                <section data-section="3" class="relative col-span-4 row-start-4 min-h-0 min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-gray-100 dark:border-slate-800 dark:bg-[#1d2236a1] md:col-span-9 md:col-start-4 md:row-span-2 md:row-start-5">
+                    <div class="absolute left-2 right-2 top-2 flex items-start justify-between gap-1 sm:left-3 sm:right-3 sm:top-3">
+                        <h2 class="text-xs font-bold text-[#234FA8] dark:text-blue-400 sm:text-sm md:text-base">Sector 3</h2>
+                        <span data-count class="shrink-0 rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">0</span>
+                    </div>
+                    <button type="button" data-open-section="3" aria-label="Ver aulas del sector 3" aria-pressed="false" title="Ver aulas del sector 3" class="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-slate-300 bg-blue-100 text-blue-800 shadow-sm transition hover:scale-110 hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:border-slate-800 dark:bg-blue-900 dark:text-blue-200 dark:hover:bg-blue-800 sm:h-12 sm:w-12 md:h-14 md:w-14">
+                        <i class="bi bi-door-open text-lg sm:text-xl md:text-2xl"></i>
+                    </button>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- VISTA DE LISTADO CONVENCIONAL -->
+    <div id="vista-listado-contenido" class="hidden overflow-hidden rounded-lg border border-slate-300 dark:border-slate-700 dark:bg-[#141826]">
+
+        <div class="p-4">
+            <div class="mb-8 w-full gap-4 md:gap-0 flex flex-col md:flex-row md:justify-between justify-center">
+
+                <div class="flex items-center relative">
+                    <input
+                        type="text"
+                        class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 w-96 border p-3 border-slate-300 dark:border-slate-800 dark:placeholder:text-[#a8b2d2] dark:text-white"
+                        placeholder="Buscar"
+                        maxlength="40"
+                        id="search-input"
+                    >
+
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                        width="18" height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="text-gray-400 dark:text-slate-300 absolute right-0 -translate-x-4">
+
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                        <path d="M3 10a7 7 0 1 0 14 0a7 7 0 0 0 -14 0" />
+                        <path d="M21 21l-6-6" />
+                    </svg>
+                </div>
+
+                {% if request.user.rol.name != 'Docente' %}
+                <form method="GET" action="{% url 'aulas' %}" class="px-2 flex items-center gap-2 w-full">
+                    <div class="md:w-auto w-full flex md:flex-row flex-col gap-2 md:mt-0 mt-4">
+                        <select name="periodo" id="periodo" onchange="this.form.submit()" data-hs-select ='{
+                                "placeholder": "Seleccione un periodo...",
+                                "toggleTag": "<button type=\"button\" aria-expanded=\"false\"></button>",
+                                "toggleClasses": "flex md:w-96 w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-700 dark:text-white",
+                                "dropdownClasses": "dark:text-white bg-white dark:bg-[#141826] z-50 w-full max-h-72 p-1 space-y-0.5 bg-select border border-slate-300 dark:border-slate-700 border-select-line rounded-lg shadow-xl overflow-hidden overflow-y-auto focus:outline-hidden [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-none [&::-webkit-scrollbar-track]:bg-scrollbar-track [&::-webkit-scrollbar-thumb]:bg-scrollbar-thumb",
+                                "optionClasses": "py-2 px-4 w-full text-sm text-select-item-foreground cursor-pointer hover:bg-gray-100 dark:hover:bg-[#1d2236] hs-selected:bg-blue-50 dark:hs-selected:bg-blue-600/40 rounded focus:outline-hidden focus:bg-select-item-focus hs-select-disabled:pointer-events-none hs-select-disabled:opacity-50",
+                                "optionTemplate": "<div class=\"flex justify-between items-center w-full\"><span data-title></span><span class=\"hidden hs-selected:block\"><svg class=\"shrink-0 size-3.5 text-white\" xmlns=\"http://wwww.w3.org/2000/svg\" width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"20 6 9 17 4 12\"/></svg></span></div>",
+                                "optgroupTag": "<div></div>",
+                                "optgroupClasses": "py-2 px-4 w-full text-xs font-semibold text-blue-600 dark:text-blue-500 uppercase",
+                                "extraMarkup": "<div class=\"absolute text-muted-foreground-1 dark:text-white top-1/2 right-3 inset-e-3 -translate-y-1/2\"><svg class=\"shrink-0 size-3.5 text-muted-foreground-1\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/></svg></div>"
+                            }' class="hidden">
+                            <optgroup label="Periodos creados">
+                                {% for p in periodos %}
+                                    <option value="{{ p }}" {% if p == periodo_seleccionado %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </optgroup>
+                        </select>
+                    </div>
+                </form>
+                {% endif %}
+
+            </div>
+
+            {% if aulas %}
+            <div class="relative max-h-[58vh] overflow-y-auto overflow-x-auto bg-white shadow-xs rounded-lg border border-slate-300 dark:border-slate-800">
+
+                <table id="data-table" class="w-full text-sm text-left rtl:text-right">
+
+                    <thead name="search"
+                        class="sticky top-0 z-10 text-sm text-left text-slate-700 dark:text-white bg-slate-200 dark:bg-[#10141f] border-b dark:border-slate-800">
+
+                        <tr>
+                            <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">
+                                Nombre del aula
+                            </th>
+
+                            <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">
+                                Sector
+                            </th>
+
+                            <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">
+                                Capacidad
+                            </th>
+
+                            <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">
+                                Cursos asignados
+                            </th>
+
+                            {% if request.user.rol.name == 'root' %}
+                            <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap">
+                                Acción
+                            </th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+
+                    <tbody class="dark:text-[#a8b2d2] text-slate-500">
+
+                        {% for aula in aulas %}
+                        <tr class="border-b bg-white dark:bg-[#171c2b] dark:border-b-slate-800 hover:bg-slate-50 dark:hover:bg-[#1d2236]">
+
+                            <td name="search" class="px-6 py-4 whitespace-nowrap">
+                                {{ aula.nombre }}
+                            </td>
+
+                            <td name="search" class="px-6 py-4 whitespace-nowrap">
+                                {% if aula.sector %}
+                                    Sector {{ aula.sector }}
+                                {% else %}
+                                    ---
+                                {% endif %}
+                            </td>
+
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                {{ aula.cupos }} alumnos
+                            </td>
+
+                            <td name="search" class="px-6 py-4">
+                                {% for curso in aula.curso_id.all %}
+                                    {{ curso }}{% if not forloop.last %}, {% endif %}
+                                {% empty %}
+                                    Sin cursos asignados
+                                {% endfor %}
+                            </td>
+
+                            {% if request.user.rol.name == 'root' %}
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex gap-2">
+                                    <a href="{% url 'aulaupdate' aula.id %}" title="Actualizar aula" aria-label="Actualizar {{ aula.nombre }}" class="bg-blue-500 hover:bg-blue-600 text-white w-9 h-9 flex items-center justify-center text-center transition duration-300 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                                            viewBox="0 0 24 24" fill="currentColor">
+                                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                            <path d="M7 17.013l4.413 -.001l9.834 -9.834a2.996 2.996 0 0 0 -4.247 -4.247l-9.833 9.833v4.249z" />
+                                            <path d="M5 21h14a1 1 0 0 0 0 -2h-14a1 1 0 0 0 0 2z" />
+                                        </svg>
+                                    </a>
+                                    <a href="{% url 'auladelete' aula.id %}" title="Eliminar aula" aria-label="Eliminar {{ aula.nombre }}" class="bg-red-500 hover:bg-red-600 text-white w-9 h-9 flex items-center justify-center text-center transition duration-300 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                                            viewBox="0 0 24 24" fill="currentColor">
+                                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                            <path d="M20 6a1 1 0 0 1 .117 1.993l-.117 .007h-.081l-.919 11a3 3 0 0 1 -2.824 2.995l-.176 .005h-8c-1.598 0 -2.904 -1.249 -2.992 -2.75l-.005 -.167l-.923 -11.083h-.08a1 1 0 0 1 -.117 -1.993l.117 -.007zm-10 4a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1" />
+                                            <path d="M14 2a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z" />
+                                        </svg>
+                                    </a>
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% else %}
+                {% include 'classplanner/sin_registros.html' %}
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- FUENTE DE TARJETAS PARA EL PLANO -->
     <div id="aulas-source" class="hidden">
         {% for aula in aulas %}
-        <article data-aula-id="{{ aula.id }}" class="aula-card group min-w-0 rounded-lg border border-slate-300 bg-gray-50 p-3 transition hover:border-blue-300 dark:border-slate-700 dark:bg-[#1d2236a1] dark:hover:border-blue-700 sm:p-4">
+        <article data-aula-id="{{ aula.id }}" data-sector="{{ aula.sector }}" class="aula-card group min-w-0 rounded-lg border border-slate-300 bg-gray-50 p-3 transition hover:border-blue-300 dark:border-slate-700 dark:bg-[#1d2236a1] dark:hover:border-blue-700 sm:p-4">
             <div class="flex items-start gap-3">
-                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-500/10 text-slate-600 dark:bg-[#232a43] dark:text-slate-200"><i class="bi bi-door-closed text-xl"></i></div>
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-500/10 text-slate-600 dark:bg-[#232a43] dark:text-slate-200">
+                    <i class="bi bi-door-closed text-xl"></i>
+                </div>
+
                 <div class="min-w-0 flex-1">
                     <h3 class="font-bold text-slate-800 dark:text-white">{{ aula.nombre }}</h3>
-                    <p class="mt-2 flex items-start gap-2 text-sm text-slate-500 dark:text-[#a8b2d2]"><i class="bi bi-people mt-0.5 shrink-0"></i><span>Capacidad: <span class="font-semibold text-slate-700 dark:text-slate-200">{{ aula.cupos }}</span></span></p>
+
+                    <p class="mt-2 flex items-start gap-2 text-sm text-slate-500 dark:text-[#a8b2d2]">
+                        <i class="bi bi-people mt-0.5 shrink-0"></i>
+                        <span>Capacidad: <span class="font-semibold text-slate-700 dark:text-slate-200">{{ aula.cupos }}</span></span>
+                    </p>
+
                     <div class="mt-1 flex items-start gap-2 text-sm text-slate-500 dark:text-[#a8b2d2]">
                         <i class="bi bi-mortarboard mt-0.5 shrink-0"></i>
                         <span class="shrink-0">Cursos:</span>
                         <ul class="min-w-0 space-y-0.5 font-medium text-slate-700 dark:text-slate-200">
                             {% for curso in aula.curso_id.all %}
-                                <li>{{ curso }}</li>
+                            <li>{{ curso }}</li>
                             {% empty %}
-                                <li>Sin cursos asignados</li>
+                            <li>Sin cursos asignados</li>
                             {% endfor %}
                         </ul>
                     </div>
                 </div>
             </div>
+
             {% if request.user.rol.name == 'root' %}
             <div class="mt-3 flex justify-end gap-2 border-t border-slate-300 pt-3 dark:border-slate-700 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                <a href="{% url 'aulaupdate' aula.id %}" aria-label="Actualizar {{ aula.nombre }}" title="Actualizar aula" class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700 transition hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-blue-900/50 dark:text-blue-300 dark:hover:bg-blue-900"><i class="bi bi-pencil-square"></i></a>
-                <a href="{% url 'auladelete' aula.id %}" aria-label="Eliminar {{ aula.nombre }}" title="Eliminar aula" class="flex h-9 w-9 items-center justify-center rounded-lg bg-red-100 text-red-700 transition hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-red-400 dark:bg-red-900/50 dark:text-red-300 dark:hover:bg-red-900"><i class="bi bi-trash"></i></a>
+                <a href="{% url 'aulaupdate' aula.id %}" title="Actualizar aula" aria-label="Actualizar {{ aula.nombre }}" class="bg-blue-500 hover:bg-blue-600 text-white w-9 h-9 flex items-center justify-center text-center transition duration-300 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="currentColor">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                        <path d="M7 17.013l4.413 -.001l9.834 -9.834a2.996 2.996 0 0 0 -4.247 -4.247l-9.833 9.833v4.249z" />
+                        <path d="M5 21h14a1 1 0 0 0 0 -2h-14a1 1 0 0 0 0 2z" />
+                    </svg>
+                </a>
+                <a href="{% url 'auladelete' aula.id %}" title="Eliminar aula" aria-label="Eliminar {{ aula.nombre }}" class="bg-red-500 hover:bg-red-600 text-white w-9 h-9 flex items-center justify-center text-center transition duration-300 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                        viewBox="0 0 24 24" fill="currentColor">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                        <path d="M20 6a1 1 0 0 1 .117 1.993l-.117 .007h-.081l-.919 11a3 3 0 0 1 -2.824 2.995l-.176 .005h-8c-1.598 0 -2.904 -1.249 -2.992 -2.75l-.005 -.167l-.923 -11.083h-.08a1 1 0 0 1 -.117 -1.993l.117 -.007zm-10 4a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1" />
+                        <path d="M14 2a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z" />
+                    </svg>
+                </a>
             </div>
             {% endif %}
         </article>
         {% endfor %}
     </div>
 </div>
+
+<script>
+    const btnDistribucion = document.getElementById('btn-vista-distribucion');
+    const btnListado = document.getElementById('btn-vista-listado');
+
+    const vistaDistribucion = document.getElementById('vista-distribucion-contenido');
+    const vistaListado = document.getElementById('vista-listado-contenido');
+
+    const clasesActivas = [
+        'border-blue-600',
+        'bg-blue-600',
+        'text-white'
+    ];
+
+    const clasesInactivas = [
+        'border-slate-300',
+        'bg-white',
+        'text-slate-600',
+        'dark:border-slate-700',
+        'dark:bg-[#141826]',
+        'dark:text-slate-300',
+        'hover:bg-slate-100',
+        'dark:hover:bg-slate-800'
+    ];
+
+    function cambiarVista(mostrarListado) {
+        vistaDistribucion.classList.toggle('hidden', mostrarListado);
+        vistaListado.classList.toggle('hidden', !mostrarListado);
+
+        btnDistribucion.classList.remove(
+            ...(mostrarListado ? clasesActivas : clasesInactivas)
+        );
+        btnDistribucion.classList.add(
+            ...(mostrarListado ? clasesInactivas : clasesActivas)
+        );
+
+        btnListado.classList.remove(
+            ...(mostrarListado ? clasesInactivas : clasesActivas)
+        );
+        btnListado.classList.add(
+            ...(mostrarListado ? clasesActivas : clasesInactivas)
+        );
+    }
+
+    btnDistribucion.addEventListener('click', () => cambiarVista(false));
+    btnListado.addEventListener('click', () => cambiarVista(true));
+</script>
+
 {% load static %}
 <script src="{% static 'classplanner/js/aulalist.js' %}"></script>
 {% endblock %}

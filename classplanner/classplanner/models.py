@@ -188,10 +188,17 @@ class PromedioAsignatura(models.Model):
         return f'Nota de {self.estudiante_id} en {self.asignatura_id}: {valor}'
     
 class Aula(models.Model):
+    class Sector(models.TextChoices):
+        SECTOR_1 = '1', 'Sector 1'
+        SECTOR_2 = '2', 'Sector 2'
+        SECTOR_3 = '3', 'Sector 3'
+        
     nombre = models.CharField(max_length=50)
     cupos = models.IntegerField()
     curso_id = models.ManyToManyField(Curso, blank=True)
     created_at = models.DateField(auto_now_add=True)
+    anio_planificacion = models.ForeignKey(AnioPlanificacion, on_delete=models.RESTRICT, related_name='aulas', null=True, blank=True)
+    sector = models.CharField(max_length=1, choices=Sector.choices, null=True, blank=True)
 
     def __str__(self) -> str:
         return f'{self.nombre}'

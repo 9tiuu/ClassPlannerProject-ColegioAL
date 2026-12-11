@@ -76,6 +76,7 @@ MINEDUC_TEMPLATES = {
     '4°M': ('4° Medio', asigns_4_m),
 }
 
+
 def _format_pdf_value(value):
     if isinstance(value, float) and value.is_integer():
         return str(int(value))

@@ -9,6 +9,7 @@ from django.db import transaction
 from decimal import Decimal
 from django.utils.timezone import now
 import re
+from django.db.models import Q
 from datetime import date, time
 
 class AnioPlanificacionForm(forms.ModelForm):
@@ -224,37 +225,61 @@ class CursoForm(forms.ModelForm):
             'usuario_id': forms.Select(attrs={'class': 'form-control form-crud', 'required': ''}),
         }
 
-
 class AulaCreateForm(forms.ModelForm):
     class Meta:
         model = Aula
-        fields = ['nombre', 'cupos', 'curso_id']
+        fields = ['nombre', 'cupos', 'sector', 'curso_id']
         labels = {
             'nombre': 'Nombre del Aula',
             'cupos': 'Capacidad de Alumnos',
+            'sector': 'Sector del Aula',
             'curso_id': 'Cursos Asignados',
         }
         widgets = {
-            'nombre': forms.TextInput(attrs={'class': 'form-control form-crud', 'required': ''}),
-            'cupos': forms.NumberInput(attrs={'class': 'form-control form-crud', 'min': 1, 'step': 1, 'required': ''}),
-            'curso_id': forms.SelectMultiple(attrs={'class': 'form-control form-crud'}),
+            'nombre': forms.TextInput(attrs={
+                'class': 'form-control form-crud',
+                'required': ''
+            }),
+            'cupos': forms.NumberInput(attrs={
+                'class': 'form-control form-crud',
+                'min': 1,
+                'step': 1,
+                'required': ''
+            }),
+            'sector': forms.Select(attrs={
+                'class': 'form-control form-crud',
+                'required': ''
+            }),
+            'curso_id': forms.SelectMultiple(attrs={
+                'class': 'form-control form-crud'
+            }),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
-        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
-        otras_aulas = Aula.objects.exclude(pk=self.instance.pk)
-        ocupados = Curso.objects.filter(aula__in=otras_aulas).values('pk')
-        self.fields['curso_id'].queryset = Curso.objects.exclude(
-            pk__in=list(ocupados.values_list('pk', flat=True)) + list(periodos_anteriores.values_list('pk', flat=True))
-        )
+
+        self.periodo_actual = AnioPlanificacion.objects.filter(
+            activo=True
+        ).first()
+
+        if self.periodo_actual:
+            self.fields['curso_id'].queryset = Curso.objects.filter(
+                anio_planificacion=self.periodo_actual,
+                aula__isnull=True
+            ).distinct()
+        else:
+            self.fields['curso_id'].queryset = Curso.objects.none()
 
     def clean_nombre(self):
         nombre = self.cleaned_data.get('nombre', '').strip()
 
-        if Aula.objects.exclude(pk=self.instance.pk).filter(nombre__iexact=nombre).exists():
-            raise forms.ValidationError('Ya existe un aula con ese nombre.')
+        if Aula.objects.filter(
+            nombre__iexact=nombre,
+            anio_planificacion=self.periodo_actual
+        ).exists():
+            raise forms.ValidationError(
+                'Ya existe un aula con ese nombre en este año de planificación.'
+            )
 
         return nombre
 
@@ -262,49 +287,115 @@ class AulaCreateForm(forms.ModelForm):
         cupos = self.cleaned_data.get('cupos')
 
         if cupos is not None and cupos < 1:
-            raise forms.ValidationError('La capacidad debe ser al menos 1 alumno.')
+            raise forms.ValidationError(
+                'La capacidad debe ser al menos 1 alumno.'
+            )
 
         return cupos
+
+    def clean_sector(self):
+        sector = self.cleaned_data.get('sector')
+
+        if sector not in Aula.Sector.values:
+            raise forms.ValidationError(
+                'Seleccione un sector válido.'
+            )
+
+        return sector
 
     def clean_curso_id(self):
         cursos = self.cleaned_data.get('curso_id')
 
-        if cursos is not None and cursos.count() > 2:
-            raise forms.ValidationError('Un aula puede tener como máximo 2 cursos.')
+        if cursos is not None:
+            if cursos.count() > 2:
+                raise forms.ValidationError(
+                    'Un aula puede tener como máximo 2 cursos.'
+                )
+
+            if cursos.exclude(
+                anio_planificacion=self.periodo_actual
+            ).exists():
+                raise forms.ValidationError(
+                    'Los cursos deben pertenecer al año de planificación del aula.'
+                )
 
         return cursos
-
 
 class AulaUpdateForm(forms.ModelForm):
     class Meta:
         model = Aula
-        fields = ['nombre', 'cupos', 'curso_id']
+        fields = ['nombre', 'cupos', 'sector', 'curso_id']
         labels = {
             'nombre': 'Nombre del Aula',
             'cupos': 'Capacidad de Alumnos',
-            'curso_id': 'Cursos Asignados'
+            'curso_id': 'Cursos Asignados',
+            'sector': 'Sector',
         }
         widgets = {
-            'nombre': forms.TextInput(attrs={'class': 'form-control form-crud', 'required': ''}),
-            'cupos': forms.NumberInput(attrs={'class': 'form-control form-crud', 'min': 1, 'step': 1, 'required': ''}),
-            'curso_id': forms.SelectMultiple(attrs={'class': 'form-control form-crud'}),
+            'nombre': forms.TextInput(attrs={
+                'class': 'form-control form-crud',
+                'required': ''
+            }),
+            'cupos': forms.NumberInput(attrs={
+                'class': 'form-control form-crud',
+                'min': 1,
+                'step': 1,
+                'required': ''
+            }),
+            'curso_id': forms.SelectMultiple(attrs={
+                'class': 'form-control form-crud'
+            }),
+            'sector': forms.Select(attrs={
+                'class': 'form-control form-crud',
+                'required': ''
+            }),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        periodo_actual = AnioPlanificacion.objects.filter(activo=True).first()
-        periodos_anteriores = Curso.objects.exclude(anio_planificacion=periodo_actual).values('pk')
-        otras_aulas = Aula.objects.exclude(pk=self.instance.pk)
-        ocupados = Curso.objects.filter(aula__in=otras_aulas).values('pk')
-        self.fields['curso_id'].queryset = Curso.objects.exclude(
-            pk__in=list(ocupados.values_list('pk', flat=True)) + list(periodos_anteriores.values_list('pk', flat=True))
+
+        self.periodo_actual = (
+            self.instance.anio_planificacion
+            or AnioPlanificacion.objects.filter(activo=True).first()
         )
+
+        cursos_actuales = self.instance.curso_id.all()
+
+        if self.periodo_actual:
+            otras_aulas = Aula.objects.filter(
+                Q(anio_planificacion=self.periodo_actual) |
+                Q(anio_planificacion__isnull=True)
+            ).exclude(
+                pk=self.instance.pk
+            )
+
+            cursos_ocupados = Curso.objects.filter(
+                aula__in=otras_aulas
+            )
+
+            cursos_libres = Curso.objects.filter(
+                anio_planificacion=self.periodo_actual
+            ).exclude(
+                pk__in=cursos_ocupados.values_list('pk', flat=True)
+            )
+
+            self.fields['curso_id'].queryset = (
+                cursos_actuales | cursos_libres
+            ).distinct()
+
+        else:
+            self.fields['curso_id'].queryset = cursos_actuales
 
     def clean_nombre(self):
         nombre = self.cleaned_data.get('nombre', '').strip()
 
-        if Aula.objects.exclude(pk=self.instance.pk).filter(nombre__iexact=nombre).exists():
-            raise forms.ValidationError('Ya existe un aula con ese nombre.')
+        if Aula.objects.filter(
+            nombre__iexact=nombre,
+            anio_planificacion=self.periodo_actual
+        ).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(
+                'Ya existe un aula con ese nombre en este año de planificación.'
+            )
 
         return nombre
 
@@ -312,17 +403,39 @@ class AulaUpdateForm(forms.ModelForm):
         cupos = self.cleaned_data.get('cupos')
 
         if cupos is not None and cupos < 1:
-            raise forms.ValidationError('La capacidad debe ser al menos 1 alumno.')
+            raise forms.ValidationError(
+                'La capacidad debe ser al menos 1 alumno.'
+            )
 
         return cupos
 
     def clean_curso_id(self):
         cursos = self.cleaned_data.get('curso_id')
 
-        if cursos is not None and cursos.count() > 2:
-            raise forms.ValidationError('Un aula puede tener como máximo 2 cursos.')
+        if cursos is not None:
+            if cursos.count() > 2:
+                raise forms.ValidationError(
+                    'Un aula puede tener como máximo 2 cursos.'
+                )
+
+            if cursos.exclude(
+                anio_planificacion=self.periodo_actual
+            ).exists():
+                raise forms.ValidationError(
+                    'Los cursos deben pertenecer al año de planificación del aula.'
+                )
 
         return cursos
+
+    def clean_sector(self):
+        sector = self.cleaned_data.get('sector')
+
+        if sector not in Aula.Sector.values:
+            raise forms.ValidationError(
+                'Seleccione un sector válido.'
+            )
+
+        return sector
     
 class EstudiantesCreateForm(forms.ModelForm):
     class Meta:
@@ -573,7 +686,7 @@ class AsignaturaUpdateForm(forms.ModelForm):
         widgets = { 
             'nombres_asignatura_id': forms.Select(attrs={'class': 'w-full rounded border my-2 px-2 py-2 bg-white dark:bg-[#141826] text-sm focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg invalid:border-red-400 focus:outline-none dark:bg-slate-800 dark:text-white'}),
             'areas_planes_diferenciales_id': forms.Select(attrs={'class': 'w-full rounded border my-2 px-2 py-2 bg-white dark:bg-[#141826] text-sm focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg invalid:border-red-400 focus:outline-none dark:bg-slate-800 dark:text-white'}),
-            'horas_mineduc': forms.NumberInput(attrs={'class': 'w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white', 'min': 0.5, 'max': 10, 'step': 0.5, 'required': 'true'})        
+            'horas_mineduc': forms.NumberInput(attrs={'class': 'w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white', 'min': 0.5, 'max': 10, 'step': 0.5, 'required': 'true'})
         }
 
     def __init__(self, *args, **kwargs):
