@@ -116,14 +116,13 @@ def periodo_planificacion_required():
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            es_root = (request.user.is_authenticated and getattr(request.user.rol, 'name', None) == 'root')
-            
-            if not es_root and (not AnioPlanificacion.vigente() or not AnioPlanificacion.activo):
+            es_root = (request.user.is_authenticated and getattr(getattr(request.user, 'rol', None), 'name', None) == 'root')
+            periodo_activo = AnioPlanificacion.objects.filter(activo=True).exists()
+            if not es_root and not periodo_activo:
                 raise PermissionDenied(
                     'No se puede acceder a esta página fuera del periodo de planificación activo.'
                 )
             return view_func(request, *args, **kwargs)
-
         return wrapper
     return decorator
 
@@ -226,7 +225,7 @@ def SeleccionarPlanificacion(request, pk):
     with transaction.atomic():
         AnioPlanificacion.objects.filter(activo=True).update(activo=False)  # desactivar todos los periodos
         AnioPlanificacion.objects.filter(pk=periodo.pk).update(activo=True) # activar el periodo seleccionado
-        Aula.objects.all().update(anio_planificacion=periodo) # Asignar el año seleccionado a todas las aulas
+        # Aula.objects.all().update(anio_planificacion=periodo) # Asignar el año seleccionado a todas las aulas
 
     messages.success(request, '¡Periodo de planificación activado!')
     return redirect('planificacion')
@@ -1509,22 +1508,27 @@ class ListAula(ListView):
         periodo = self.request.GET.get('periodo')
         if periodo and periodo.isdecimal() and int(periodo) in periodos:
             return int(periodo)
+        periodo_activo = AnioPlanificacion.objects.filter(
+            activo=True
+        ).values_list('anio', flat=True).first()
+        if periodo_activo in periodos:
+            return periodo_activo
         return periodos[0] if periodos else None
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['periodos'] = self.get_periodos()
         context['periodo_seleccionado'] = self.get_periodo_seleccionado()
+        context['periodo_activo'] = AnioPlanificacion.objects.filter(
+            activo=True
+        ).values_list('anio', flat=True).first()
         return context
     
     def get_queryset(self):
-        queryset = super().get_queryset()
-
         periodo = self.get_periodo_seleccionado()
+
         if periodo is None:
-            queryset = queryset.none()
-        else:
-            queryset = queryset.filter(anio_planificacion__anio=periodo)
+            return Aula.objects.none()
 
         return Aula.objects.filter(
             anio_planificacion__anio=periodo
@@ -1550,7 +1554,9 @@ class CreateAula(CreateView):
         )
 
         form.fields['curso_id'].queryset = (
-            form.fields['curso_id'].queryset.order_by(orden_nivel)
+            form.fields['curso_id'].queryset
+            .filter(anio_planificacion__activo=True)
+            .order_by(orden_nivel)
         )
 
         return form
@@ -1599,7 +1605,9 @@ class UpdateAula(UpdateView):
         )
 
         form.fields['curso_id'].queryset = (
-            form.fields['curso_id'].queryset.order_by(orden_nivel)
+            form.fields['curso_id'].queryset
+            .filter(anio_planificacion__activo=True)
+            .order_by(orden_nivel)
         )
 
         return form
@@ -1607,6 +1615,11 @@ class UpdateAula(UpdateView):
     def form_valid(self, form):
         messages.success(self.request, '¡Aula actualizada con éxito!')
         return super().form_valid(form)
+
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            anio_planificacion__activo=True
+        )
 
 @method_decorator(login_required, name='dispatch')
 @method_decorator(roles_required('root'), name='dispatch')
@@ -1626,6 +1639,11 @@ class DeleteAula(DeleteView):
 
         messages.success(self.request, '¡Aula eliminada con éxito!')
         return super().form_valid(form)
+
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            anio_planificacion__activo=True
+        )
 
 # ----------------------------------- # ESTUDIANTES
 def error_cupo_curso(curso, estudiante=None):
