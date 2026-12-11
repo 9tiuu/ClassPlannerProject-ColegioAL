@@ -25,6 +25,10 @@
     <div class="p-4 rounded-lg">
         <div class="flex md:flex-row flex-col md:gap-4 gap-2 mb-3">
             <div class="flex gap-2 items-center">
+                <p class="text-sm font-semibold text-slate-600 dark:text-white">Hrs de contrato:</p>
+                <p class="text-stone-600 dark:text-stone-400 text-xs font-semibold bg-stone-600/20 px-2 py-1 text-center w-20 rounded">{{ carga.hrs_contrato }} Hrs</p>
+            </div>
+            <div class="flex gap-2 items-center">
                 <p class="text-sm font-semibold text-slate-600 dark:text-white">Hrs de Aula:</p>
                 <p class="text-stone-600 dark:text-stone-400 text-xs font-semibold bg-stone-600/20 px-2 py-1 text-center w-20 rounded">{{ total_bloques }} Bloques</p>
             </div>
@@ -44,7 +48,7 @@
             {% if errores.bloques %}
             <div class="errors mb-3">
                 {% for error in errores.bloques %}
-                <p class="text-red-600 dark:text-red-500 text-sm font-semibold">{{ error }}</p>
+                <p class="bg-red-100 dark:bg-red-900/40 p-4 my-1 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-20">{{ error }}</p>
                 {% endfor %}
             </div>
             {% endif %}

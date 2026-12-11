@@ -1,6 +1,6 @@
 from django import forms
 from phonenumber_field.formfields import PhoneNumberField
-from .models import Curso, PlanDeEstudio, Usuario, Rol, NombresAsignatura, AreasPlanesDiferenciales, Asignatura, Estudiante, Aula, PromedioAsignatura, AnioPlanificacion, Bloque
+from .models import Curso, PlanDeEstudio, Usuario, Rol, NombresAsignatura, AreasPlanesDiferenciales, Asignatura, Estudiante, Aula, PromedioAsignatura, AnioPlanificacion, Bloque, CargaHoraria, BloqueDeClase
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 # from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
@@ -150,9 +150,13 @@ class UserUpdateForm(UniqueDirectorRoleFormMixin, UserChangeForm):
         nueva = cleaned.get('password_nueva')
         confirmacion = cleaned.get('password_confirmacion')
         asignaturas = cleaned.get('asignatura_id')
+        rol = cleaned.get('rol')
 
-        if not asignaturas:
+        if rol.name == 'Docente' and not asignaturas:
             self.add_error('asignatura_id', 'El docente debe estar asociado al menos en una asignatura.')
+
+        if rol.name != 'Docente' and asignaturas:
+            self.add_error('asignatura_id', 'Solo los usuarios con rol de Docente pueden estar asignados con asignaturas.')
     
         if not (nueva or confirmacion):
             return cleaned # se deja en blanco si no se desea cambiar

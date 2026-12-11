@@ -117,7 +117,7 @@
                     </div>
                     {% endif %}
                 </div>
-                {% if usuario.rol.name == 'Docente' %}
+                
                 <div class="flex flex-col w-full relative">
                     <label for="asignatura_id" class="text-base font-semibold text-slate-600 dark:text-white">Asignaturas asignadas</label>
                     <p class="text-blue-600 mb-2 dark:text-blue-500 font-semibold text-xs">Campo exclusivo para docentes:</p>
@@ -149,7 +149,7 @@
                     </div>
                     {% endif %}
                 </div>
-                {% endif %}
+                
             </div>
             {% if request.user.rol.name != 'Director' and request.user.rol.name != 'Administrador' %}
             <div class="flex md:flex-row flex-col w-full gap-5 mb-2">

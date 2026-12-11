@@ -725,6 +725,7 @@ class UpdateUsuario(UpdateView):
     def form_invalid(self, form):
         logging.error("UpdateUsuario form invalid: %s", form.errors)
         return super().form_invalid(form)
+    
     def form_valid(self, form):
         username = form.cleaned_data.get('username')
         if not re.match(r'^[A-Za-záéíóúÁÉÍÓÚ\s]+$', username):
@@ -3219,16 +3220,23 @@ def UpdateHorasNoLectivas(request, pk):
 
             if not errores['bloques']:
                 with transaction.atomic():
-                    CargaHoraria.objects.select_for_update().get(pk=carga.pk)
+                    carga = CargaHoraria.objects.select_for_update().get(pk=carga.pk)
 
                     if BloqueNoLectivo.objects.filter(carga_horaria_id=carga, bloque_id__in=ids).exists():
                         errores['bloques'].append('Alguno de los bloques ya tiene una hora no lectiva asignada.')
                     else:
-                        BloqueNoLectivo.objects.bulk_create([
-                            BloqueNoLectivo(tipo_hora=tipo, carga_horaria_id=carga, bloque_id=b)
-                            for b in bloques
-                        ])
-                        recalcular_horas_no_lectivas(carga)
+                        hrs_aula = BloqueDeClase.objects.filter(usuario_id=docente, horario_id__anio_planificacion=anio).order_by().values('bloque_id').distinct().count()
+                        hrs_nolectivas = BloqueNoLectivo.objects.filter(carga_horaria_id=carga).count()
+                        total_no_lectivas = hrs_aula + hrs_nolectivas + len(bloques)
+
+                        if total_no_lectivas > carga.hrs_contrato:
+                            errores['bloques'].append(f'{carga.usuario_id} no puede sobrepasar sus {carga.hrs_contrato} horas de contrato (hrs de aula: {hrs_aula} / hrs no lectivas: {hrs_nolectivas})')
+                        else:
+                            BloqueNoLectivo.objects.bulk_create([
+                                BloqueNoLectivo(tipo_hora=tipo, carga_horaria_id=carga, bloque_id=b)
+                                for b in bloques
+                            ])
+                            recalcular_horas_no_lectivas(carga)
 
                 if not errores['bloques']:
                     messages.success(request, 'Bloques no lectivos asignados correctamente.')
