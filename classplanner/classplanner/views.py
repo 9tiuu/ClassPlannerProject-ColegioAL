@@ -1288,12 +1288,20 @@ class ListCursos(ListView):
         periodo = self.request.GET.get('periodo')
         if periodo and periodo.isdecimal() and int(periodo) in periodos:
             return int(periodo)
+        periodo_activo = AnioPlanificacion.objects.filter(
+            activo=True
+        ).values_list('anio', flat=True).first()
+        if periodo_activo in periodos:
+            return periodo_activo
         return periodos[0] if periodos else None
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['periodos'] = self.get_periodos()
         context['periodo_seleccionado'] = self.get_periodo_seleccionado()
+        context['periodo_activo'] = AnioPlanificacion.objects.filter(
+            activo=True
+        ).values_list('anio', flat=True).first()
         return context
 
     def get_queryset(self):
@@ -1350,6 +1358,16 @@ class CreateCurso(CreateView):
         return context
     
     def form_valid(self, form):
+        periodo_actual = AnioPlanificacion.objects.filter(
+            activo=True
+        ).first()
+        
+        if not periodo_actual:
+            form.add_error(None, 'No existe un año de planificación activo.')
+            return self.form_invalid(form)
+        
+        form.instance.anio_planificacion = periodo_actual
+        
         # Validar que no exista otro curso con el mismo nivel y letra
         nivel = form.cleaned_data.get('nivel')
         letra = form.cleaned_data.get('letra')

@@ -46,12 +46,24 @@
                 {% endif %}
             </div>
             <div class="flex gap-2">
-                <a onclick="window.ascender()" class="cursos-pointer flex items-center gap-2 bg-sky-600 text-white hover:bg-sky-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
-                    <p class="cursos-pointer w-full text-white font-semibold text-sm">Ascender jefaturas</p>
-                </a>
-                <a href="{% url 'cursocreate' %}" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
-                    <p class="w-full text-white font-semibold text-sm">+ Nuevo curso</p>
-                </a>
+                {% if periodo_seleccionado == periodo_activo %}
+                    <a onclick="window.ascender()" class="cursos-pointer flex items-center gap-2 bg-sky-600 text-white hover:bg-sky-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="cursos-pointer w-full text-white font-semibold text-sm">Ascender jefaturas</p>
+                    </a>
+                    <a href="{% url 'cursocreate' %}" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="w-full text-white font-semibold text-sm">+ Nuevo curso</p>
+                    </a>
+                {% else %}
+                    <a title="No puede ascender jefaturas en periodos históricos"
+                        class="cursos-pointer flex items-center gap-2 bg-sky-600 text-white hover:bg-sky-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="cursos-pointer w-full text-white font-semibold text-sm">Ascender jefaturas</p>
+                    </a>
+                    <a title="No puede crear cursos en periodos históricos"
+                        class="flex cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-60">
+                        <i class="bi bi-plus-lg"></i>
+                        Nuevo Curso
+                    </a>
+                {% endif %}
             </div>
         </div>
 
