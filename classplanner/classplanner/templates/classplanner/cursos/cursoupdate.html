@@ -4,14 +4,14 @@
 {% endblock %}
 {% block content %}
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
-    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><button class="hover:underline" id="home-link" data-url="{% url 'home' %}" onclick="window.exitConfirm(this)">Gestión</button> / <button class="hover:underline" id="cursos-link" data-url="{% url 'cursos' %}" onclick="window.exitConfirm(this)">Cursos</button> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Actualizar</a></p>
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><button class="hover:underline" id="home-link" data-url="{% url 'home' %}" onclick="window.exitConfirm(this)">Colegio</button> / <button class="hover:underline" id="cursos-link" data-url="{% url 'cursos' %}" onclick="window.exitConfirm(this)">Cursos</button> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Actualizar</a></p>
     <h2 class="mb-2 text-4xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Actualizar Curso</h2>
     <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Actualice los datos del curso seleccionado completando los siguientes campos:</p>
 </div>
 
-<div class="p-4 border-slate-300 dark:border-slate-700 min-h-screen border-default border mt-10 rounded-lg">
+<div class="p-4 bg-white dark:bg-[#141826] border-slate-300 dark:border-slate-700 min-h-[70vh] border-default border mt-10 rounded-lg">
     <div class="p-4 bg-white dark:bg-[#141826] rounded-lg">
-        <form method="POST" class="users-c-form">
+        <form method="POST" class="users-c-form" onsubmit="return cambioConfirm(event)">
             {% csrf_token %}
 
             {% if form.non_field_errors %}
@@ -36,7 +36,7 @@
                 {% if form.nivel.errors %}
                 <div class="mb-2">
                     {% for error in form.nivel.errors %}
-                    <p class="bg-red-100 dark:bg-red-900 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
+                    <p class="bg-red-100 dark:bg-red-900/40 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
                     {% endfor %}
                 </div>
                 {% endif %}
@@ -45,17 +45,12 @@
             <div class="flex md:flex-row flex-col w-full gap-5 mb-5">
                 <div class="flex flex-col w-full">
                     <label for="id_letra" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Letra del curso <b class="text-red-600">*</b></label>
-                    <select name="letra" id="id_letra" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:text-white" required>
-                        <option value="">Por seleccionar...</option>
-                        {% for value, label in form.letra.field.choices %}
-                        <option value="{{ value }}" {% if form.letra.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
+                    <input type="text" name="letra" id="id_letra" value="{{ form.letra.value|default:'' }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="Ej: A" maxlength="1" required>
 
                     {% if form.letra.errors %}
                     <div class="mb-2">
                         {% for error in form.letra.errors %}
-                        <p class="bg-red-100 dark:bg-red-900 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
+                        <p class="bg-red-100 dark:bg-red-900/40 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
                         {% endfor %}
                     </div>
                     {% endif %}
@@ -63,12 +58,12 @@
 
                 <div class="flex flex-col w-full">
                     <label for="id_horas_plan_total" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Horas planificadas <b class="text-red-600">*</b></label>
-                    <input type="number" name="horas_plan_total" id="id_horas_plan_total" value="{{ form.horas_plan_total.value|floatformat:0 }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" min="0" step="0.5" placeholder="Ej: 30" required>
+                    <input type="number" name="horas_plan_total" id="id_horas_plan_total" value="{{ form.horas_plan_total.value|floatformat:0 }}" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" min="0" step="0.5" max="54" placeholder="Ej: 30" required>
 
                     {% if form.horas_plan_total.errors %}
                     <div class="mb-2">
                         {% for error in form.horas_plan_total.errors %}
-                        <p class="bg-red-100 dark:bg-red-900 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
+                        <p class="bg-red-100 dark:bg-red-900/40 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
                         {% endfor %}
                     </div>
                     {% endif %}
@@ -80,24 +75,38 @@
                 <p class="mb-2 text-sm text-slate-500 dark:text-[#a8b2d2]">Docente actualmente asignado: {{ curso.usuario_id }}.</p>
                 <select name="usuario_id" id="id_usuario_id" class="w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:text-white" required>
                     <option value="">Por seleccionar...</option>
-                    {% for option in form.usuario_id.field.queryset %}
-                    <option value="{{ option.pk }}" {% if form.usuario_id.value|stringformat:"s" == option.pk|stringformat:"s" %}selected{% endif %}>{{ option }}{% if option.pk == curso.usuario_id_id %}{% endif %}</option>
-                    {% endfor %}
+                    {% if docentes_disponibles %}
+                    <optgroup label="Docentes disponibles">
+                        {% for option in docentes_disponibles %}
+                        <option value="{{ option.pk }}" {% if form.usuario_id.value|stringformat:"s" == option.pk|stringformat:"s" %}selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                    {% if docentes_no_disponibles %}
+                    <optgroup label="Docentes con jefatura">
+                        {% for option in docentes_no_disponibles %}
+                        <option value="{{ option.pk }}" data-has-course="true" {% if form.usuario_id.value|stringformat:"s" == option.pk|stringformat:"s" %}selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                    {% if form.usuario_id.field.queryset|length == 0 %}
+                    <option value="" selected>No hay docentes disponibles</option>
+                    {% endif %}
                 </select>
 
                 {% if form.usuario_id.errors %}
                 <div class="mb-2">
                     {% for error in form.usuario_id.errors %}
-                    <p class="bg-red-100 dark:bg-red-900 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
+                    <p class="bg-red-100 dark:bg-red-900/40 p-4 my-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
                     {% endfor %}
                 </div>
                 {% endif %}
             </div>
 
             <div class="flex justify-end flex-col-reverse sm:flex-row gap-2 my-8 w-full">
-                <a href="{% url 'cursos' %}" class="flex items-center justify-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center transition duration-300 rounded-lg px-4 py-3">
+                <button type="button" id="cursos-link" data-url="{% url 'cursos' %}" onclick="window.exitConfirm(this)" class="flex items-center justify-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center transition duration-300 rounded-lg px-4 py-3">
                     Volver atrás
-                </a>
+                </button>
                 <button type="submit" class="flex items-center justify-center gap-2 text-white text-sm font-semibold bg-blue-600 hover:bg-blue-800 text-center transition duration-300 rounded-lg px-4 py-3">
                     Guardar cambios
                 </button>
@@ -106,6 +115,47 @@
     </div>
 </div>
 <script>
+    $(function () {
+        $('#id_usuario_id').select2({
+            width: '100%',
+            dropdownCssClass: 'asignatura-select2-dropdown'
+        });
+    });
+    
+    function cambioConfirm(event) {
+        const form = event.currentTarget;
+        const docenteSeleccionado = form.elements.namedItem('usuario_id');
+        const opcionSeleccionada = docenteSeleccionado.options[docenteSeleccionado.selectedIndex];
+        const docenteActualId = "{{ curso.usuario_id.pk|escapejs }}";
+
+        if (
+            !opcionSeleccionada.dataset.hasCourse ||
+            opcionSeleccionada.value === docenteActualId
+        ) {
+            return true;
+        }
+
+        event.preventDefault();
+        const isDarkMode = document.documentElement.classList.contains('dark');
+
+        Swal.fire({
+            "title": "¿Desea intercambiar las jefaturas?",
+            "text": opcionSeleccionada.text + " quedará asignado a este curso y {{ curso.usuario_id|escapejs }} quedará asignado al curso que actualmente tiene el docente seleccionado.",
+            "icon": "warning",
+            "background": isDarkMode ? "#141826" : "#ffffff",
+            "color": isDarkMode ? "#f8fafc" : "#0f172a",
+            "showCancelButton": true,
+            "confirmButtonColor": "#0d6efd",
+            "cancelButtonColor": '#d33',
+            "confirmButtonText": 'Si, cambiar jefaturas',
+            "cancelButtonText": 'Cancelar',
+        }).then((r) => {
+            if (!r.isConfirmed) return;
+            form.submit();
+        });
+        return false;
+    };
+
     function exitConfirm(button) {
         const isDarkMode = document.documentElement.classList.contains('dark');
 

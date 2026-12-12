@@ -4,7 +4,7 @@
 {% endblock %}
 {% block content %}
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
-    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Gestión</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Cursos</a></p>
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Colegio</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Cursos</a></p>
     <h2 class="mb-2 text-4xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Cursos</h2>
     <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Listado de todos los cursos registrados.</p>
 </div>
@@ -12,21 +12,63 @@
 <div class="p-4 border-slate-300 dark:border-slate-700 min-h-[70vh] border-default border mt-10 rounded-lg">
     <div class="user-list-content">
         <div class="mb-5 w-full gap-4 md:gap-0 flex flex-col md:flex-row md:justify-between justify-center">
-            <div class="flex items-center relative">
-                <input type="text" class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 w-96 border p-3 border-slate-300 dark:border-slate-800 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="Buscar" maxlength="40" id="search-input">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-search text-gray-400 dark:text-slate-300 absolute right-0 -translate-x-4">
-                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                    <path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
-                    <path d="M21 21l-6 -6" />
-                </svg>
+            <div class="flex gap-2">
+                <div class="flex items-center relative">
+                    <input type="text" class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 w-96 border p-3 border-slate-300 dark:border-slate-800 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="Buscar" maxlength="40" id="search-input">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-search text-gray-400 dark:text-slate-300 absolute right-0 -translate-x-4">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                        <path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+                        <path d="M21 21l-6 -6" />
+                    </svg>
+                </div>
+                {% if request.user.rol.name != 'Docente' %}
+                <form method="GET" action="{% url 'cursos' %}" class="flex items-center gap-2 w-full">
+                    <div class="md:w-auto w-full flex md:flex-row flex-col gap-2 md:mt-0 mt-4">
+                        <select name="periodo" id="periodo" onchange="this.form.submit()" data-hs-select ='{
+                                "placeholder": "Seleccione un periodo...",
+                                "toggleTag": "<button type=\"button\" aria-expanded=\"false\"></button>",
+                                "toggleClasses": "flex md:w-96 w-full bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-700 dark:text-white",
+                                "dropdownClasses": "dark:text-white bg-white dark:bg-[#141826] z-50 w-full max-h-72 p-1 space-y-0.5 bg-select border border-slate-300 dark:border-slate-700 border-select-line rounded-lg shadow-xl overflow-hidden overflow-y-auto focus:outline-hidden [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-none [&::-webkit-scrollbar-track]:bg-scrollbar-track [&::-webkit-scrollbar-thumb]:bg-scrollbar-thumb",
+                                "optionClasses": "py-2 px-4 w-full text-sm text-select-item-foreground cursor-pointer hover:bg-gray-100 dark:hover:bg-[#1d2236] hs-selected:bg-blue-50 dark:hs-selected:bg-blue-600/40 rounded focus:outline-hidden focus:bg-select-item-focus hs-select-disabled:pointer-events-none hs-select-disabled:opacity-50",
+                                "optionTemplate": "<div class=\"flex justify-between items-center w-full\"><span data-title></span><span class=\"hidden hs-selected:block\"><svg class=\"shrink-0 size-3.5 text-white\" xmlns=\"http://wwww.w3.org/2000/svg\" width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"20 6 9 17 4 12\"/></svg></span></div>",
+                                "optgroupTag": "<div></div>",
+                                "optgroupClasses": "py-2 px-4 w-full text-xs font-semibold text-blue-600 dark:text-blue-500 uppercase",
+                                "extraMarkup": "<div class=\"absolute text-muted-foreground-1 dark:text-white top-1/2 right-3 inset-e-3 -translate-y-1/2\"><svg class=\"shrink-0 size-3.5 text-muted-foreground-1\" xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/></svg></div>"
+                            }' class="hidden">
+                            <optgroup label="Periodos creados">
+                                {% for p in periodos %}
+                                    <option value="{{ p }}" {% if p == periodo_seleccionado %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </optgroup>
+                        </select>
+                    </div>
+                </form>
+                {% endif %}
             </div>
-            <a href="{% url 'cursocreate' %}" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-8 py-3">
-                <p class="w-full text-white font-semibold">+ Nuevo curso</p>
-            </a>
+            <div class="flex gap-2">
+                {% if periodo_seleccionado == periodo_activo %}
+                    <a onclick="window.ascender()" class="cursos-pointer flex items-center gap-2 bg-sky-600 text-white hover:bg-sky-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="cursos-pointer w-full text-white font-semibold text-sm">Ascender jefaturas</p>
+                    </a>
+                    <a href="{% url 'cursocreate' %}" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="w-full text-white font-semibold text-sm">+ Nuevo curso</p>
+                    </a>
+                {% else %}
+                    <a title="No puede ascender jefaturas en periodos históricos"
+                        class="cursos-pointer flex items-center gap-2 bg-sky-600 text-white hover:bg-sky-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="cursos-pointer w-full text-white font-semibold text-sm">Ascender jefaturas</p>
+                    </a>
+                    <a title="No puede crear cursos en periodos históricos"
+                        class="flex cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-60">
+                        <i class="bi bi-plus-lg"></i>
+                        Nuevo Curso
+                    </a>
+                {% endif %}
+            </div>
         </div>
 
         {% if curso %}
-        <div class="relative max-h-[70vh] b-white overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-800 rounded-lg">
+        <div class="relative max-h-[60vh] b-white overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-800 rounded-lg">
             <table id="data-table" class="w-full text-sm text-left rtl:text-right text-body">
                 <thead class="sticky top-0 z-10 text-sm text-left text-slate-700 dark:text-white bg-slate-200 dark:bg-[#10141f] text-body bg-neutral-secondary-soft border-b rounded-base border-default dark:border-slate-800">
                     <tr>
@@ -46,10 +88,10 @@
                 </thead>
                 <tbody class="dark:text-[#a8b2d2] text-slate-500">
                     {% for c in curso %}
-                    <tr class="border-b border-default bg-white dark:bg-[#171c2b] dark:border-b-slate-800">
+                    <tr class="border-b border-default bg-white dark:bg-[#171c2b] dark:border-b-slate-800 hover:bg-slate-50 dark:hover:bg-[#1d2236]">
                         <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">{{ c.nivel }} "{{ c.letra }}"</td>
                         <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">{{ c.horas_plan_total }}</td>
-                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">{{ c.usuario_id.name }} {{ c.usuario_id.last_name }}</td>
+                        <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">{% if c.usuario_id %}{{ c.usuario_id.name }} {{ c.usuario_id.last_name }}{% else %}---{% endif %}</td>
                         <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal flex gap-2 ">
                             {% if request.user.rol.name != 'root' and request.user.rol.name != 'Administrador' and request.user.rol.name != 'Director' %}
                                 <a title="No tiene permisos para realizar esta acción" class="opacity-60 bg-blue-600 hover:bg-blue-800 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
@@ -59,6 +101,7 @@
                                     <i class="bi bi-trash-fill"></i>
                                 </a>
                             {% else %}
+                            {% if c.anio_planificacion.activo %}
                                 <a href="{% url 'cursoupdate' c.id %}" class="bg-sky-600 hover:bg-sky-700 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-edit">
                                         <path stroke="none" d="M0 0h24v24H0z" fill="none" />
@@ -73,6 +116,22 @@
                                         <path d="M14 2a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z" />
                                     </svg>
                                 </a>
+                            {% else %}
+                                <a title="No puede editar cursos históricos" class="opacity-60 bg-sky-600 hover:bg-sky-700 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-edit">
+                                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                        <path d="M8 7a1 1 0 0 1 -1 1h-1a1 1 0 0 0 -1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1 -1v-1a1 1 0 0 1 2 0v1a3 3 0 0 1 -3 3h-9a3 3 0 0 1 -3 -3v-9a3 3 0 0 1 3 -3h1a1 1 0 0 1 1 1" />
+                                        <path d="M14.596 5.011l4.392 4.392l-6.28 6.303a1 1 0 0 1 -.708 .294h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 .294 -.708zm6.496 -2.103a3.097 3.097 0 0 1 .165 4.203l-.164 .18l-.693 .694l-4.387 -4.387l.695 -.69a3.1 3.1 0 0 1 4.384 0" />
+                                    </svg>
+                                </a>
+                                <a title="No puede eliminar cursos históricos" class="opacity-60 bg-red-500 hover:bg-red-600 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-trash">
+                                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                        <path d="M20 6a1 1 0 0 1 .117 1.993l-.117 .007h-.081l-.919 11a3 3 0 0 1 -2.824 2.995l-.176 .005h-8c-1.598 0 -2.904 -1.249 -2.992 -2.75l-.005 -.167l-.923 -11.083h-.08a1 1 0 0 1 -.117 -1.993l.117 -.007zm-10 4a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1" />
+                                        <path d="M14 2a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z" />
+                                    </svg>
+                                </a>                            
+                            {% endif %}
                             {% endif %}
                         </td>
                     <tr>
@@ -87,8 +146,24 @@
     </div>
     
 </div>
-
-
-
-{% endblock  %}
+<script>
+    window.ascender = function () {
+        const isDarkMode = document.documentElement.classList.contains('dark');
+        Swal.fire({
+            title: "¿Desea ascender jefaturas?",
+            text: "Al confirmar esta acción, se cambiarán los profesores jefe al curso siguiente de manera automática. Esta acción no se puede deshacer.",
+            icon: "question",
+            background: isDarkMode ? "#141826" : "#ffffff",
+            color: isDarkMode ? "#f8fafc" : "#0f172a",
+            showCancelButton: true,
+            confirmButtonText: "Confirmar",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#234FA8",
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            else window.location.href = '{% url "cursosascenderjefaturas" %}'
+        });
+    };
+</script>
+{% endblock %}
 

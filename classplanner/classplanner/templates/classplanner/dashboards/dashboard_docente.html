@@ -1,0 +1,476 @@
+<div class="-m-4 min-h-screen">
+    <div class="flex h-64 w-full items-end bg-gradient-to-br from-purple-800 via-indigo-700 to-sky-500 px-6 pb-24">
+        <div class="flex w-full md:flex-row flex-col-reverse items-end justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M9 3a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zm10 -4a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 -8a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-white">Dashboard Docente</h2>
+                    <p class="text-sm text-white/90">¡Bienvenido/a @{{ request.user.name }}! Aquí tiene un resumen de su jornada laboral.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="filtro-anio" class="text-xs font-semibold text-white/90">Planificación</label>
+                <select id="filtro-anio" class="h-9 cursor-pointer rounded-lg border border-white/30 bg-white/15 px-3 text-xs font-semibold text-white backdrop-blur focus:outline-none focus-visible:ring-[3px] focus-visible:ring-white/60 [&>option]:text-black">
+                    {% for a in anios %}
+                    <option value="{{ a|stringformat:'d' }}" {% if a == anio %}selected{% endif %}>{{ a|stringformat:"d" }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="-mt-20 grid gap-4 px-6 lg:grid-cols-2">
+        <div class="rounded-2xl bg-white p-3 shadow dark:bg-[#141826]">
+            <div class="grid h-full gap-3 sm:grid-cols-2">
+                <div class="rounded-xl border-2 border-slate-300 p-4 dark:border-slate-700">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500 text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M21.5 5.134a1 1 0 0 1 .493 .748l.007 .118v13a1 1 0 0 1 -1.5 .866a8 8 0 0 0 -7.5 -.266v-15.174a10 10 0 0 1 8.5 .708m-10.5 -.707l.001 15.174a8 8 0 0 0 -7.234 .117l-.327 .18l-.103 .044l-.049 .016l-.11 .026l-.061 .01l-.117 .006h-.042l-.11 -.012l-.077 -.014l-.108 -.032l-.126 -.056l-.095 -.056l-.089 -.067l-.06 -.056l-.073 -.082l-.064 -.089l-.022 -.036l-.032 -.06l-.044 -.103l-.016 -.049l-.026 -.11l-.01 -.061l-.004 -.049l-.002 -13.068a1 1 0 0 1 .5 -.866a10 10 0 0 1 8.5 -.707" />
+                            </svg>
+                        </div>
+                        <p class="font-semibold text-slate-700 dark:text-white">Asignaturas</p>
+                    </div>
+                    <p data-contador="total_asignaturas" class="mt-5 text-3xl font-bold text-blue-500">{{ total_asignaturas|default:0 }}</p>
+                    <p data-detalle="detalle_asignaturas" data-vacio="Sin asignaturas asignadas" title="{{ detalle_asignaturas }}" class="line-clamp-2 text-xs text-slate-400">{{ detalle_asignaturas|default:"Sin asignaturas asignadas" }}</p>
+                </div>
+
+                <div class="rounded-xl border-2 border-slate-300 p-4 dark:border-slate-700">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <path fill-rule="evenodd" d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2zM5 6h14v8h-14z" />
+                                <rect x="7" y="8" width="10" height="2" rx="1" />
+                                <rect x="7" y="11" width="6" height="2" rx="1" />
+                                <rect x="11" y="17" width="2" height="3" />
+                                <rect x="7" y="20" width="10" height="2" rx="1" />
+                            </svg>
+                        </div>
+                        <p class="font-semibold text-slate-700 dark:text-white">Cursos asignados</p>
+                    </div>
+                    <p data-contador="total_cursos" class="mt-5 text-3xl font-bold text-emerald-500">{{ total_cursos|default:0 }}</p>
+                    <p data-detalle="detalle_cursos" data-vacio="Sin cursos asignados" title="{{ detalle_cursos }}" class="line-clamp-2 text-xs text-slate-400">{{ detalle_cursos|default:"Sin cursos asignados" }}</p>
+                </div>
+
+                <div class="rounded-xl border-2 border-slate-300 p-4 dark:border-slate-700">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-red-400 text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM5 8h14v2h-14zM7 12h3v3h-3zM14 12h3v3h-3zM7 17h3v3h-3z" />
+                                <rect x="7" y="2" width="2" height="4" rx="1" />
+                                <rect x="15" y="2" width="2" height="4" rx="1" />
+                            </svg>
+                        </div>
+                        <p class="font-semibold text-slate-700 dark:text-white">Bloques de clase</p>
+                    </div>
+                    <p data-contador="total_bloques" class="mt-5 text-3xl font-bold text-red-400">{{ total_bloques|default:0 }}</p>
+                    <p class="text-xs text-slate-400">Bloques semanales asignados</p>
+                </div>
+
+                <div class="rounded-xl border-2 border-slate-300 p-4 dark:border-slate-700">
+                    <div class="flex items-center gap-3">
+                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-400 text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M22 13.478v4.522a3 3 0 0 1 -3 3h-14a3 3 0 0 1 -3 -3v-4.522l.553 .277a20.999 20.999 0 0 0 18.897 -.002l.55 -.275zm-8 -11.478a3 3 0 0 1 3 3v1h2a3 3 0 0 1 3 3v2.242l-1.447 .724a19.002 19.002 0 0 1 -16.726 .186l-.647 -.32l-1.18 -.59v-2.242a3 3 0 0 1 3 -3h2v-1a3 3 0 0 1 3 -3h4zm-2 8a1 1 0 0 0 -1 1a1 1 0 1 0 2 .01c0 -.562 -.448 -1.01 -1 -1.01zm2 -6h-4a1 1 0 0 0 -1 1v1h6v-1a1 1 0 0 0 -1 -1z" />
+                            </svg>
+                        </div>
+                        <p class="font-semibold text-slate-700 dark:text-white">Hrs pedagógicas</p>
+                    </div>
+                    <p data-contador="hrs_pedagogicas" class="mt-5 text-3xl font-bold text-orange-400">{{ hrs_pedagogicas|default:0|floatformat:"-1u" }}</p>
+                    <p class="text-xs text-slate-400">Horas de contrato</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col rounded-2xl bg-white p-5 shadow dark:bg-[#141826]">
+            <div>
+                <h3 class="text-lg font-semibold text-[#234FA8] dark:text-blue-400">Estudiantes con Riesgo de Reprobar</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Cantidad de estudiantes con riesgo a reprobar por asignatura.</p>
+            </div>
+
+            <div class="relative mt-4 min-h-[13rem] flex-1">
+                <canvas id="grafico-riesgo"></canvas>
+                <p id="vacio-riesgo" class="absolute inset-0 hidden items-center justify-center text-sm text-black dark:text-white">Sin asignaturas asignadas este año</p>
+            </div>
+
+            <div class="mt-3 flex items-center justify-between gap-3">
+                <p class="text-xs text-slate-400">Riesgo: promedio inferior a 4,0.</p>
+
+                <div id="dropdown-reprobando" class="relative shrink-0">
+                    <button type="button" id="abrir-reprobando" aria-haspopup="true" aria-expanded="false" class="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800">
+                        <i class="bi bi-people-fill"></i> Ver estudiantes
+                        <span id="contador-reprobando" class="rounded-full bg-white/20 px-1.5">0</span>
+                        <i id="icono-reprobando" class="bi bi-chevron-up text-[10px] transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="panel-reprobando" class="absolute bottom-full right-0 z-40 mb-2 hidden w-80 max-w-[calc(100vw-3rem)] rounded-lg border border-slate-300 bg-white shadow-xl dark:border-slate-800 dark:bg-[#141826]">
+                        <div class="border-b border-slate-300 px-4 py-3 dark:border-slate-800">
+                            <p class="text-sm font-semibold text-slate-800 dark:text-white">Estudiantes reprobando</p>
+                            <p class="text-xs text-slate-500 dark:text-[#a8b2d2]">Promedio inferior a 4,0 por asignatura.</p>
+                        </div>
+
+                        <div class="p-3">
+                            <div class="mb-3 flex items-center gap-2">
+                                <label for="filtro-curso" class="text-xs font-semibold text-slate-500 dark:text-[#a8b2d2]">Curso</label>
+                                <select id="filtro-curso" class="h-9 min-w-0 flex-1 cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-[#a8b2d2]">
+                                    <option value="">Todos los cursos</option>
+                                    {% for c in lista_cursos %}
+                                    <option value="{{ c.id }}" {% if c.id|stringformat:'s' == curso %}selected{% endif %}>{{ c.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <ul id="lista-reprobando" class="max-h-56 divide-y divide-slate-200 overflow-auto rounded-lg border border-slate-300 text-xs dark:divide-slate-700 dark:border-slate-700"></ul>
+                            <p id="vacio-reprobando" class="hidden rounded-lg border border-slate-300 p-3 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-[#a8b2d2]">Ningún estudiante reprobando.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 px-6 pb-6">
+        <div class="rounded-2xl bg-white p-5 shadow dark:bg-[#141826]">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <h3 class="text-lg font-semibold text-[#234FA8] dark:text-blue-400">Mi Horario de Clases</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Horas de clases durante la jornada</p>
+                </div>
+                <div class="flex gap-5">
+                    <div class="inline-flex self-center rounded-lg bg-slate-100 p-0.5 dark:bg-[#1d2236]">
+                        <button type="button" data-vista="semana" class="rounded-md bg-white px-6 py-1.5 text-xs font-semibold text-slate-800 shadow transition duration-200 dark:bg-[#141826] dark:text-white">Semana</button>
+                        <button type="button" data-vista="hoy" class="rounded-md px-6 py-1.5 text-xs font-semibold text-slate-500 transition duration-200 dark:text-[#a8b2d2]">Hoy</button>
+                    </div>
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="export_checkbox" value="exportar_mi_carga">
+                        <button id="exportar-mi-carga" title="Exportar mi carga horaria a PDF" type="submit" formaction="{% url 'cargashorariasexport' %}" {% if anio != anios.0 %}disabled{% endif %} class="flex items-center justify-between gap-3 rounded-xl bg-rose-600 px-6 py-3 text-center font-semibold text-white shadow-sm transition duration-200 hover:bg-rose-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#141826] disabled:cursor-not-allowed disabled:opacity-50">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-file-earmark-pdf-fill" viewBox="0 0 16 16">
+                            <path d="M5.523 12.424q.21-.124.459-.238a8 8 0 0 1-.45.606c-.28.337-.498.516-.635.572l-.035.012a.3.3 0 0 1-.026-.044c-.056-.11-.054-.216.04-.36.106-.165.319-.354.647-.548m2.455-1.647q-.178.037-.356.078a21 21 0 0 0 .5-1.05 12 12 0 0 0 .51.858q-.326.048-.654.114m2.525.939a4 4 0 0 1-.435-.41q.344.007.612.054c.317.057.466.147.518.209a.1.1 0 0 1 .026.064.44.44 0 0 1-.06.2.3.3 0 0 1-.094.124.1.1 0 0 1-.069.015c-.09-.003-.258-.066-.498-.256M8.278 6.97c-.04.244-.108.524-.2.829a5 5 0 0 1-.089-.346c-.076-.353-.087-.63-.046-.822.038-.177.11-.248.196-.283a.5.5 0 0 1 .145-.04c.013.03.028.092.032.198q.008.183-.038.465z"/>
+                            <path fill-rule="evenodd" d="M4 0h5.293A1 1 0 0 1 10 .293L13.707 4a1 1 0 0 1 .293.707V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2m5.5 1.5v2a1 1 0 0 0 1 1h2zM4.165 13.668c.09.18.23.343.438.419.207.075.412.04.58-.03.318-.13.635-.436.926-.786.333-.401.683-.927 1.021-1.51a11.7 11.7 0 0 1 1.997-.406c.3.383.61.713.91.95.28.22.603.403.934.417a.86.86 0 0 0 .51-.138c.155-.101.27-.247.354-.416.09-.181.145-.37.138-.563a.84.84 0 0 0-.2-.518c-.226-.27-.596-.4-.96-.465a5.8 5.8 0 0 0-1.335-.05 11 11 0 0 1-.98-1.686c.25-.66.437-1.284.52-1.794.036-.218.055-.426.048-.614a1.24 1.24 0 0 0-.127-.538.7.7 0 0 0-.477-.365c-.202-.043-.41 0-.601.077-.377.15-.576.47-.651.823-.073.34-.04.736.046 1.136.088.406.238.848.43 1.295a20 20 0 0 1-1.062 2.227 7.7 7.7 0 0 0-1.482.645c-.37.22-.699.48-.897.787-.21.326-.275.714-.08 1.103"/>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <p id="sin-clases-hoy" class="mt-4 hidden text-sm text-black dark:text-white">Hoy no hay clases (fin de semana).</p>
+
+            <div id="contenedor-horario">
+                {% include 'classplanner/dashboards/horario_docente_tabla.html' %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<dialog id="modal-reprobando" class="m-auto w-full max-w-lg rounded-2xl bg-white p-0 text-slate-700 shadow-xl backdrop:bg-black/50 dark:bg-[#141826] dark:text-white">
+    <div class="flex items-start justify-between gap-3 border-b border-slate-300 p-5 dark:border-slate-700">
+        <div>
+            <h3 class="text-lg font-semibold text-[#234FA8] dark:text-blue-400">Estudiantes reprobando</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Promedio inferior a 4,0 por asignatura.</p>
+        </div>
+        <button type="button" id="cerrar-reprobando" aria-label="Cerrar" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-[#a8b2d2] dark:hover:bg-[#1d2236] dark:hover:text-white">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+
+    <div class="p-5">
+        <div class="mb-4 flex items-center gap-2">
+            <label for="filtro-curso" class="text-xs font-semibold text-slate-500 dark:text-[#a8b2d2]">Curso</label>
+            <select id="filtro-curso" class="h-9 cursor-pointer rounded-lg border-2 border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-[#a8b2d2]">
+                <option value="">Todos los cursos</option>
+                {% for c in lista_cursos %}
+                <option value="{{ c.id }}" {% if c.id|stringformat:'s' == curso %}selected{% endif %}>{{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <ul id="lista-reprobando" class="max-h-72 divide-y divide-slate-200 overflow-auto rounded-lg border border-slate-300 text-xs dark:divide-slate-700 dark:border-slate-700"></ul>
+        <p id="vacio-reprobando" class="hidden rounded-lg border border-slate-300 p-3 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-[#a8b2d2]">Ningún estudiante reprobando.</p>
+    </div>
+</dialog>
+
+{{ riesgo_asignaturas|json_script:"datos-riesgo" }}
+{{ reprobando|json_script:"datos-reprobando" }}
+
+<script>
+    (function () {
+        const URL_DATOS = "{% url 'home' %}";
+        const INTERVALO = 15000;
+
+        const leer = (id, respaldo) => {
+            const el = document.getElementById(id);
+            if (!el) return respaldo;
+            try {
+                const valor = JSON.parse(el.textContent);
+                return valor && typeof valor === 'object' ? valor : respaldo;
+            } catch (error) {
+                return respaldo;
+            }
+        };
+
+        const paleta = ['#7ee0a5', '#ff6b6b', '#ffb866', '#7c83fd', '#5aa0ff'];
+
+        const oscuro = () => document.documentElement.classList.contains('dark');
+        const tinta = () => oscuro() ? '#ffffff' : '#000000';
+        const rejilla = () => oscuro() ? 'rgba(148, 163, 184, 0.15)' : 'rgba(148, 163, 184, 0.3)';
+
+        const contadores = document.querySelectorAll('[data-contador]');
+        const detalles = document.querySelectorAll('[data-detalle]');
+        const vacio = document.getElementById('vacio-riesgo');
+        const selectorAnio = document.getElementById('filtro-anio');
+        const botonExportarCarga = document.getElementById('exportar-mi-carga');
+        const selectorCurso = document.getElementById('filtro-curso');
+        const listaReprobando = document.getElementById('lista-reprobando');
+        const vacioReprobando = document.getElementById('vacio-reprobando');
+        const dropdownReprobando = document.getElementById('dropdown-reprobando');
+        const botonReprobando = document.getElementById('abrir-reprobando');
+        const panelReprobando = document.getElementById('panel-reprobando');
+        const iconoReprobando = document.getElementById('icono-reprobando');
+        const contadorReprobando = document.getElementById('contador-reprobando');
+        const contenedorHorario = document.getElementById('contenedor-horario');
+        const sinClases = document.getElementById('sin-clases-hoy');
+        const botonesVista = document.querySelectorAll('[data-vista]');
+
+        const ACTIVO = ['bg-white', 'shadow', 'text-slate-800', 'dark:bg-[#141826]', 'dark:text-white'];
+        const INACTIVO = ['text-slate-500', 'dark:text-[#a8b2d2]'];
+
+        let anioElegido = selectorAnio.value;
+        let cursoElegido = selectorCurso.value;
+        let vistaActual = 'semana';
+        let ultimoHorario = null;
+        let ultimaLista = null;
+
+        const actualizarEstadoExportacion = () => {
+            const anioMasReciente = Math.max(
+                ...Array.from(selectorAnio.options, opcion => Number(opcion.value))
+            );
+            botonExportarCarga.disabled =
+                !Number.isFinite(anioMasReciente)
+                || Number(selectorAnio.value) !== anioMasReciente;
+        };
+
+        actualizarEstadoExportacion();
+
+        const riesgo = new Chart(document.getElementById('grafico-riesgo'), {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    data: [],
+                    backgroundColor: paleta,
+                    borderRadius: 8,
+                    maxBarThickness: 16
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grid: { color: rejilla(), drawBorder: false },
+                        ticks: { color: tinta(), precision: 0, font: { size: 10 } }
+                    },
+                    y: {
+                        grid: { display: false },
+                        ticks: { color: tinta(), font: { size: 10, weight: 'bold' } }
+                    }
+                }
+            }
+        });
+
+        const mostrarVista = vista => {
+            vistaActual = vista;
+            const hoy = new Date().getDay();
+            const soloHoy = vista === 'hoy';
+
+            contenedorHorario.querySelectorAll('[data-dia]').forEach(el => {
+                el.classList.toggle('hidden', soloHoy && Number(el.dataset.dia) !== hoy);
+            });
+
+            sinClases.classList.toggle('hidden', !(soloHoy && (hoy === 0 || hoy === 6)));
+
+            botonesVista.forEach(boton => {
+                const activo = boton.dataset.vista === vista;
+                ACTIVO.forEach(clase => boton.classList.toggle(clase, activo));
+                INACTIVO.forEach(clase => boton.classList.toggle(clase, !activo));
+            });
+        };
+
+        const pintarAnios = (anios, anio) => {
+            const actuales = [...selectorAnio.options].map(o => o.value).join(',');
+            if (actuales !== anios.join(',')) {
+                selectorAnio.replaceChildren(...anios.map(a => new Option(a, a)));
+            }
+            selectorAnio.value = String(anio);
+            anioElegido = String(anio);
+            actualizarEstadoExportacion();
+        };
+
+        const pintarCursos = (cursos, curso) => {
+            const actuales = [...selectorCurso.options].slice(1).map(o => o.value).join(',');
+            if (actuales !== cursos.map(c => c.id).join(',')) {
+                selectorCurso.replaceChildren(
+                    new Option('Todos los cursos', ''),
+                    ...cursos.map(c => new Option(c.nombre, c.id))
+                );
+            }
+            selectorCurso.value = String(curso || '');
+            cursoElegido = selectorCurso.value;
+        };
+
+        const pintarReprobando = lista => {
+            contadorReprobando.textContent = lista.length;
+            listaReprobando.classList.toggle('hidden', lista.length === 0);
+            vacioReprobando.classList.toggle('hidden', lista.length > 0);
+
+            const firma = JSON.stringify(lista);
+            if (firma === ultimaLista) return;
+            ultimaLista = firma;
+
+            listaReprobando.replaceChildren(...lista.map(fila => {
+                const item = document.createElement('li');
+                item.className = 'flex items-center justify-between gap-3 px-3 py-2';
+
+                const datos = document.createElement('div');
+                datos.className = 'min-w-0';
+
+                const nombre = document.createElement('p');
+                nombre.className = 'truncate font-semibold text-slate-700 dark:text-white';
+                nombre.textContent = fila.estudiante;
+
+                const detalle = document.createElement('p');
+                detalle.className = 'truncate text-slate-400';
+                detalle.textContent = fila.asignatura + ' · ' + fila.curso;
+
+                const nota = document.createElement('span');
+                nota.className = 'shrink-0 rounded-full bg-red-100 px-2 py-0.5 font-mono font-bold text-red-600 dark:bg-red-950 dark:text-red-400';
+                nota.textContent = Number(fila.promedio).toFixed(1).replace('.', ',');
+
+                datos.append(nombre, detalle);
+                item.append(datos, nota);
+                return item;
+            }));
+        };
+
+        const aplicar = datos => {
+            contadores.forEach(el => {
+                if (el.dataset.contador in datos) {
+                    el.textContent = datos[el.dataset.contador];
+                }
+            });
+
+            detalles.forEach(el => {
+                if (el.dataset.detalle in datos) {
+                    const texto = datos[el.dataset.detalle];
+                    el.textContent = texto || el.dataset.vacio;
+                    el.title = texto || '';
+                }
+            });
+
+            if (datos.anios && datos.anio) {
+                pintarAnios(datos.anios, datos.anio);
+            }
+
+            if (datos.lista_cursos) {
+                pintarCursos(datos.lista_cursos, datos.curso);
+            }
+
+            pintarReprobando(datos.reprobando || []);
+
+            const datosRiesgo = datos.riesgo_asignaturas || { labels: [], values: [] };
+            riesgo.data.labels = datosRiesgo.labels;
+            riesgo.data.datasets[0].data = datosRiesgo.values;
+            riesgo.update();
+
+            const sinDatos = datosRiesgo.labels.length === 0;
+            vacio.classList.toggle('hidden', !sinDatos);
+            vacio.classList.toggle('flex', sinDatos);
+
+            if (typeof datos.horario_html === 'string' && datos.horario_html !== ultimoHorario) {
+                contenedorHorario.innerHTML = datos.horario_html;
+                ultimoHorario = datos.horario_html;
+                mostrarVista(vistaActual);
+            }
+        };
+
+        const cargar = (desdeSelector = false) => {
+            const pedido = anioElegido;
+            const cursoPedido = cursoElegido;
+            const url = new URL(URL_DATOS, window.location.origin);
+            url.searchParams.set('anio', pedido);
+            if (cursoPedido) url.searchParams.set('curso', cursoPedido);
+
+            fetch(url, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+                .then(respuesta => respuesta.ok ? respuesta.json() : Promise.reject(new Error('HTTP ' + respuesta.status)))
+                .then(datos => {
+                    if (pedido === anioElegido && cursoPedido === cursoElegido) aplicar(datos);
+                })
+                .catch(error => {
+                    console.error('No se pudo actualizar el dashboard:', error);
+                    if (desdeSelector) {
+                        window.location.search = '?anio=' + encodeURIComponent(pedido) + (cursoPedido ? '&curso=' + encodeURIComponent(cursoPedido) : '');
+                    }
+                });
+        };
+
+        aplicar({
+            riesgo_asignaturas: leer('datos-riesgo', { labels: [], values: [] }),
+            reprobando: leer('datos-reprobando', [])
+        });
+
+        botonesVista.forEach(boton => boton.addEventListener('click', () => mostrarVista(boton.dataset.vista)));
+        if (window.matchMedia('(max-width: 639px)').matches) mostrarVista('hoy');
+
+        selectorAnio.addEventListener('change', () => {
+            anioElegido = selectorAnio.value;
+            actualizarEstadoExportacion();
+            cursoElegido = '';
+            selectorCurso.value = '';
+            ultimoHorario = null;
+            cargar(true);
+        });
+
+        selectorCurso.addEventListener('change', () => {
+            cursoElegido = selectorCurso.value;
+            cargar(true);
+        });
+
+        const abrirReprobando = abierto => {
+            panelReprobando.classList.toggle('hidden', !abierto);
+            iconoReprobando.classList.toggle('rotate-180', abierto);
+            botonReprobando.setAttribute('aria-expanded', abierto);
+        };
+
+        botonReprobando.addEventListener('click', () => abrirReprobando(panelReprobando.classList.contains('hidden')));
+
+        document.addEventListener('click', event => {
+            if (!dropdownReprobando.contains(event.target)) abrirReprobando(false);
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') abrirReprobando(false);
+        });
+
+        setInterval(() => { if (!document.hidden) cargar(); }, INTERVALO);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+
+        new MutationObserver(() => {
+            riesgo.options.scales.x.ticks.color = tinta();
+            riesgo.options.scales.x.grid.color = rejilla();
+            riesgo.options.scales.y.ticks.color = tinta();
+            riesgo.update();
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    })();
+</script>

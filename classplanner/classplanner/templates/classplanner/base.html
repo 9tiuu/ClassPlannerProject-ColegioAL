@@ -23,6 +23,7 @@
     </script>
 
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/preline@latest/dist/preline.js"></script>
 
     <script>
         tailwind.config = {
@@ -33,13 +34,24 @@
     {% load static %} 
     <link rel="stylesheet" href="{% static 'classplanner/css/styles.css' %}"> 
 </head>
+<div id="page-loader" class="fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-[#0c0e16]">
+    <div class="text-center" role="status">
+        <svg class="mx-auto size-8 animate-spin text-blue-600 dark:text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p class="mt-4 font-medium text-slate-700 dark:text-[#a8b2d2]">Cargando información...</p>
+    </div>
+</div>
+<script> window.addEventListener("load", () => { document.getElementById("page-loader").remove()}); </script>
+    
 <body class="bg-slate-100 dark:bg-[#0c0e16]" hx-headers='{"x-csrftoken": "{{ csrf_token }}"}'>
     <!-- Navbar -->
-    <nav class="fixed bg-[#141826] top-0 z-50 w-full border-b border-slate-800">
-        <div class="px-3 py-3 lg:px-5 lg:pl-3">
-            <div class="flex items-center justify-between">
+    <nav class="fixed bg-white dark:bg-[#141826] top-0 z-50 w-full border-b border-slate-300 dark:border-slate-800">
+        <div class="px-3 py-2 sm:px-4 sm:py-3 lg:px-5 lg:pl-3">
+            <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center justify-start rtl:justify-end">
-                    <button data-drawer-target="top-bar-sidebar" id="sidebar-buttom" data-drawer-toggle="top-bar-sidebar" aria-controls="top-bar-sidebar" type="button" class="sm:hidden text-heading text-white rounded-lg bg-transparent box-border border border-transparent hover:bg-neutral-secondary-medium focus:ring-4 focus:ring-neutral-tertiary font-medium leading-5 rounded-base text-sm p-2 focus:outline-none focus:ring-slate-800">
+                    <button data-drawer-target="top-bar-sidebar" id="sidebar-buttom" data-drawer-toggle="top-bar-sidebar" aria-controls="top-bar-sidebar" type="button" class="sm:hidden shrink-0 rounded-lg bg-transparent border border-transparent p-2 text-slate-700 hover:bg-slate-100 focus:ring-4 focus:ring-blue-600/20 focus:outline-none dark:text-slate-300 dark:hover:bg-[#1d2236] dark:focus:ring-blue-600/30">
                         <span class="sr-only">Open sidebar</span>
                         <svg class="w-6 h-6" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
                             <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M5 7h14M5 12h14M5 17h10"/>
@@ -47,8 +59,8 @@
                     </button>
                     <a href="{% url 'home' %}" class="flex ms-2 md:me-24">
                         <div class="flex items-center">
-                            <img src="{% static 'classplanner/img/ClassPlannerIcon-transparent.png' %}" class="md:w-14 w-8" alt="icon">
-                            <div class="ml-2 text-gray-100">
+                            <img src="{% static 'classplanner/img/ClassPlannerIcon-transparent.png' %}" class="md:w-12 w-8" alt="icon">
+                            <div class="ml-2 text-black dark:text-gray-100">
                                 <p class="uppercase font-extrabold md:text-xl text-sm">ClassPlanner</p>
                                 <p class="uppercase md:text-xs text-[9px] font-semibold">Gestión de Horarios</p>
                             </div>
@@ -60,11 +72,11 @@
                     <div class="flex items-center ms-3">
                         <div class="mr-4">
                             <div class="flex gap-2 items-center">
-                                <button id="darkModeButton" class="w-10 h-10 rounded-full bg-[#141826] hover:bg-[#1d2236] text-white border-2 border-slate-800 flex items-center justify-center hover:transition transition hover:duration-300 duration-300">
+                                <button id="darkModeButton" class="w-10 h-10 shrink-0 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border-2 border-slate-300 flex items-center justify-center transition duration-300 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-white dark:border-slate-800">
                                     {% comment %} cambio de tema dark/light {% endcomment %}
                                 </button>
                                 <div class="flex gap-2 cursor-pointer" id="user-buttom">
-                                    <button type="button" class="text-sm border-2 border-slate-700 flex rounded-full" aria-expanded="false" data-dropdown-toggle="dropdown-user">
+                                    <button type="button" class="text-sm border-2 border-slate-300 dark:border-slate-700 flex rounded-full" aria-expanded="false" data-dropdown-toggle="dropdown-user">
                                         <span class="sr-only">Open user menu</span>
                                         {% if request.user.is_authenticated %}
                                             {% if request.user.avatar %}
@@ -76,10 +88,10 @@
                                     </button>
                                     <div class="md:flex items-center justify-center hidden">
                                         <div>
-                                            <p class="text-sm font-semibold text-white" role="none">
+                                            <p class="text-sm font-semibold text-slate-700 dark:text-white truncate max-w-[12rem] lg:max-w-none" role="none">
                                                 {{ request.user.name }} {{ request.user.last_name }}
                                             </p>
-                                            <p class="text-sm text-[#a8b2d2]" role="none">
+                                            <p class="text-sm text-slate-500 dark:text-[#a8b2d2]" role="none">
                                                 {{ request.user.email|truncatechars:18 }}
                                             </p>
                                         </div>
@@ -89,10 +101,10 @@
                         </div>
 
                         <!-- User Dropdown -->
-                        <div class="z-50 w-72 hidden absolute bg-white dark:bg-[#141826] top-0 right-0 md:mt-[5.5rem] mt-[4.5rem] mr-[1rem] border border-slate-300 dark:border-slate-800 rounded-lg shadow-xl" id="dropdown-user">
+                        <div class="z-50 w-72 max-w-[calc(100vw-2rem)] hidden absolute bg-white dark:bg-[#141826] top-0 right-0 md:mt-[4.8rem] mt-[4rem] mr-[1rem] border border-slate-300 dark:border-slate-800 rounded-lg shadow-xl" id="dropdown-user">
                             <div class="px-4 py-4 border-b border-default-medium border-slate-300 dark:border-slate-800" role="none">
                                 <div class="flex gap-2">
-                                    <p class="text-base font-semibold dark:text-white" role="none">
+                                    <p class="text-base font-semibold text-slate-800 dark:text-white" role="none">
                                         {{ request.user.name }} {{ request.user.last_name }}
                                     </p>
                                     {% if request.user.rol.name == 'root'%}
@@ -108,7 +120,7 @@
                                         {{ request.user.rol.name }}
                                     </p>
                                     {% elif request.user.rol.name == 'Administrador'%}
-                                    <p class="text-green-500 text-xs font-semibold bg-green-600/20 px-3 py-1 text-center rounded-full">
+                                    <p class="text-green-600 text-xs font-semibold bg-green-600/20 px-3 py-1 text-center rounded-full">
                                         {{ request.user.rol.name }}
                                     </p>
                                     {% endif %}
@@ -150,11 +162,11 @@
     <!-- Sidebar Options -->
     <aside id="top-bar-sidebar" class="fixed bg-white dark:bg-[#141826] top-0 left-0 z-30 w-72 h-full border-r border-slate-300 dark:border-slate-800 transition-transform -translate-x-full sm:translate-x-0" aria-label="Sidebar">
         <div class="h-full px-3 py-4 overflow-y-auto bg-neutral-primary-soft flex flex-col justify-between">
-            <ul class="space-y-0 font-medium mt-20">
-                <div class="mb-4">
-                    {% comment %} <p class="mb-2 text-slate-500 dark:text-[#a8b2d2] uppercase font-bold text-xs">Gestión</p> {% endcomment %}
+            <ul class="space-y-0 font-medium md:mt-20 mt-16">
+                <div class="mb-20">
                     {% if request.user.is_authenticated %}
-                        <li class="ms-2 text-xs text-slate-700 dark:text-slate-500 font-semibold hover:transition transition uppercase my-3">Sistema</li>
+                        <!-- Sistema -->
+                        <li class="ms-2 text-xs text-slate-700 dark:text-slate-500 font-semibold hover:transition transition uppercase mb-3">Sistema</li>
                         <li>
                             <a href="{% url 'home' %}" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" class="icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-1.5 icon-tabler icons-tabler-filled icon-tabler-layout-dashboard">
@@ -185,7 +197,7 @@
                             </li>
                         {% endif %}
 
-                        {% if request.user.rol.name == 'Administrador' or request.user.rol.name == 'root' %}
+                        {% if request.user.rol.name == 'Administrador' or request.user.rol.name == 'root' %}                            
                             <li>
                                 <a href="{% url 'registros' %}" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" class="icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-1.5">
@@ -194,8 +206,44 @@
                                     <span class="flex-1 text-sm ms-2 whitespace-nowrap group-hover:text-slate-700 font-semibold dark:group-hover:text-white group-hover:transition transition">Registros</span>
                                 </a>
                             </li>
+                            <li>
+                                <a href="{% url 'logins' %}" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" class="bi bi-arrow-right-square-fill icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-2" viewBox="0 0 16 16">
+                                        <path d="M0 14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2a2 2 0 0 0-2 2zm4.5-6.5h5.793L8.146 5.354a.5.5 0 1 1 .708-.708l3 3a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708-.708L10.293 8.5H4.5a.5.5 0 0 1 0-1"/>
+                                    </svg>
+                                    <span class="flex-1 text-sm ms-2 whitespace-nowrap group-hover:text-slate-700 font-semibold dark:group-hover:text-white group-hover:transition transition">Sesiones</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{% url 'nombresasignatura' %}" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" class="icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-1.5">
+                                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                        <path d="M21.5 5.134a1 1 0 0 1 .493 .748l.007 .118v13a1 1 0 0 1 -1.5 .866a8 8 0 0 0 -7.5 -.266v-15.174a10 10 0 0 1 8.5 .708m-10.5 -.707l.001 15.174a8 8 0 0 0 -7.234 .117l-.327 .18l-.103 .044l-.049 .016l-.11 .026l-.061 .01l-.117 .006h-.042l-.11 -.012l-.077 -.014l-.108 -.032l-.126 -.056l-.095 -.056l-.089 -.067l-.06 -.056l-.073 -.082l-.064 -.089l-.022 -.036l-.032 -.06l-.044 -.103l-.016 -.049l-.026 -.11l-.01 -.061l-.004 -.049l-.002 -13.068a1 1 0 0 1 .5 -.866a10 10 0 0 1 8.5 -.707" />
+                                    </svg>
+                                    <span class="flex-1 text-sm ms-2 whitespace-nowrap group-hover:text-slate-700 font-semibold dark:group-hover:text-white group-hover:transition transition">Asignaturas</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{% url 'nombresplanesdiferenciales' %}" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" class="bi bi-folder-fill icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-2" viewBox="0 0 16 16">
+                                        <path d="M9.828 3h3.982a2 2 0 0 1 1.992 2.181l-.637 7A2 2 0 0 1 13.174 14H2.825a2 2 0 0 1-1.991-1.819l-.637-7a2 2 0 0 1 .342-1.31L.5 3a2 2 0 0 1 2-2h3.672a2 2 0 0 1 1.414.586l.828.828A2 2 0 0 0 9.828 3m-8.322.12q.322-.119.684-.12h5.396l-.707-.707A1 1 0 0 0 6.172 2H2.5a1 1 0 0 0-1 .981z"/>
+                                    </svg>
+                                    <span class="flex-1 text-sm ms-2 whitespace-nowrap group-hover:text-slate-700 font-semibold dark:group-hover:text-white group-hover:transition transition">Planes Diferenciales</span>
+                                </a>
+                            </li>
                         {% endif %}
-                            <li class="ms-2 text-xs text-slate-700 dark:text-slate-500 font-semibold hover:transition transition uppercase my-3">Colegio</li>
+                        {% if request.user.rol.name == 'root' or request.user.rol.name == 'Administrador' or request.user.rol.name == 'Director' %}
+                            <li>
+                                <a href="{% url 'planificacion' %}" title="Periodo y bloques horarios" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" class="icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-1.5">
+                                        <path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14zm0-12H5V6h14z"/>
+                                    </svg>
+                                    <span class="flex-1 text-sm ms-2 whitespace-nowrap group-hover:text-slate-700 font-semibold dark:group-hover:text-white group-hover:transition transition">Planificación</span>
+                                </a>
+                            </li>
+                        {% endif %}
+                        <!-- Colegio -->
+                        <li class="ms-2 text-xs text-slate-700 dark:text-slate-500 font-semibold hover:transition transition uppercase my-3">Colegio</li>
                         {% if request.user.rol.name == 'Director' or request.user.rol.name == 'Administrador' or request.user.rol.name == 'root' %}
                             <li>
                                 <a href="{% url 'asignaturas' %}" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
@@ -208,10 +256,8 @@
                             </li>
                             <li>
                                 <a href="{% url 'plandeestudio' %}" class="flex items-center rounded-lg dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 hover:transition transition hover:duration-200 duration-200 px-2 py-3 text-body group">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" class="icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-1.5">
-                                        <path fill-rule="evenodd" d="M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM5 8h14v2h-14zM7 12h3v3h-3zM14 12h3v3h-3zM7 17h3v3h-3z" />
-                                        <rect x="7" y="2" width="2" height="4" rx="1" />
-                                        <rect x="15" y="2" width="2" height="4" rx="1" />
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" class="bi bi-file-earmark-text-fill icon bg-slate-500/15 dark:bg-[#1d2236] group-hover:text-blue-500 group-hover:bg-blue-600/20 hover:transition transition hover:duration-200 duration-200 rounded p-2" viewBox="0 0 16 16">
+                                        <path d="M9.293 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.707A1 1 0 0 0 13.707 4L10 .293A1 1 0 0 0 9.293 0M9.5 3.5v-2l3 3h-2a1 1 0 0 1-1-1M4.5 9a.5.5 0 0 1 0-1h7a.5.5 0 0 1 0 1zM4 10.5a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1-.5-.5m.5 2.5a.5.5 0 0 1 0-1h4a.5.5 0 0 1 0 1z"/>
                                     </svg>
                                     <span class="flex-1 text-sm ms-2 whitespace-nowrap group-hover:text-slate-700 font-semibold dark:group-hover:text-white group-hover:transition transition">Planes de estudio</span>
                                 </a>
@@ -272,7 +318,7 @@
                     {% endif %}
                 </div>
             </ul>
-            <ul class="space-y-0 font-medium mt-24 ml-2">
+            <ul class="absolute bottom-0 border-t-2 border-slate-300 dark:border-slate-800 bg-white dark:bg-[#141826] w-64 py-4 px-2 space-y-0 font-medium mt-10">
                 <li>
                     <p class="text-slate-600 dark:text-[#afbadd] font-semibold text-xs"> ClassPlanner v.0.0.1</p>
                     <p class="text-slate-500 dark:text-[#a8b2d2] font-normal text-xs">Abraham Lincoln School, Arica</p>
@@ -286,6 +332,8 @@
         {% block content %}
             {% if request.user.rol.name == 'root' or request.user.rol.name == 'Administrador' or request.user.rol.name == 'Director' %}
                 {% include 'classplanner/dashboards/dashboard_admin.html' %}
+            {% elif request.user.rol.name == 'Docente' %}
+                {% include 'classplanner/dashboards/dashboard_docente.html' %}
             {% else %} 
                 <div class="min-h-screen -translate-y-1 -m-4">
                     <div class="bg-blue-700 w-full h-56 relative">
@@ -352,19 +400,25 @@
 
         {% for message in messages %}
             <script>
-                if ('{{ message }}' === 'loginsuccessful') { 
-                    const loginMsg = document.getElementById('login_message');
-                    setTimeout(() => {loginMsg.classList.remove('translate-y-24')}, 1000);
-                    setTimeout(() => {loginMsg.classList.add('translate-y-24')}, 4000);
+                document.addEventListener('DOMContentLoaded', () => {
+                    const isDarkMode = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
 
-                } else {
-                    Swal.fire({
-                        "title": "{% if 'error' in message.tags %}¡Error!{% elif 'success' in message.tags %}Listo!{% else %}Información{% endif %}",
-                        "text": "{{ message }}",
-                        "icon": "{% if 'error' in message.tags %}error{% elif 'success' in message.tags %}success{% elif 'warning' in message.tags %}warning{% else %}info{% endif %}",
-                        "confirmButtonColor": "{% if 'error' in message.tags %}#d33{% elif 'success' in message.tags %}#0d6efd{% elif 'warning' in message.tags %}#f39c12{% else %}#3085d6{% endif %}"
-                    }); 
-                }   
+                    if ('{{ message }}' === 'loginsuccessful') { 
+                        const loginMsg = document.getElementById('login_message');
+                        setTimeout(() => {loginMsg.classList.remove('translate-y-24')}, 1000);
+                        setTimeout(() => {loginMsg.classList.add('translate-y-24')}, 4000);
+
+                    } else {
+                        Swal.fire({
+                            "title": "{% if 'error' in message.tags %}¡Error!{% elif 'success' in message.tags %}Listo!{% else %}Información{% endif %}",
+                            "text": "{{ message }}",
+                            "icon": "{% if 'error' in message.tags %}error{% elif 'success' in message.tags %}success{% elif 'warning' in message.tags %}warning{% else %}info{% endif %}",
+                            "background": isDarkMode ? "#141826" : "#ffffff",
+                            "color": isDarkMode ? "#f8fafc" : "#0f172a",
+                            "confirmButtonColor": "{% if 'error' in message.tags %}#d33{% elif 'success' in message.tags %}#0d6efd{% elif 'warning' in message.tags %}#f39c12{% else %}#3085d6{% endif %}"
+                        }); 
+                    }   
+                });
             </script>
         {% endfor %}
     {% endif %}
@@ -374,4 +428,5 @@
     <script src="{% static 'classplanner/js/script.js' %}"></script>
     <script src="{% static 'classplanner/js/darkmode.js' %}"></script>
     <script src="{% static 'classplanner/js/plandeestudio.js' %}"></script>
+    <script src="{% static 'classplanner/js/bloques.js' %}"></script>
 </html>

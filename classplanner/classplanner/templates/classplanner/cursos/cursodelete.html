@@ -5,7 +5,7 @@
 {% block content %}
 
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
-    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Gestión</a> / <a class="hover:underline dark:text-slate-400" href="{% url 'cursos' %}">Cursos</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Eliminar</a></p>
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Colegio</a> / <a class="hover:underline dark:text-slate-400" href="{% url 'cursos' %}">Cursos</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Eliminar</a></p>
     <h2 class="mb-2 text-4xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Eliminar Curso</h2>
     <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Revise los datos antes de confirmar la eliminación.</p>
 </div>
@@ -21,10 +21,6 @@
                 <i class="bi bi-x-lg text-2xl"></i>
             </div>
         </div>
-
-        <p class="text-center text-slate-500 dark:text-[#a8b2d2] mt-8 max-w-xs">
-            El curso será eliminado permanentemente del sistema.
-        </p>
     </div>
 
     <div class="lg:col-span-3 p-5 sm:p-8 flex flex-col justify-center">
@@ -34,7 +30,7 @@
             </div>
             <div>
                 <h3 class="font-bold text-red-700 dark:text-red-400 text-lg">¿Eliminar curso?</h3>
-                <p class="text-sm text-red-600 dark:text-red-300 mt-1">Esta acción es permanente y no se puede deshacer. Asegúrese de que realmente desea eliminar este curso.</p>
+                <p class="text-sm text-red-600 dark:text-red-300 mt-1">Esta acción es permanente y no se puede deshacer.</p>
             </div>
         </div>
 
@@ -66,9 +62,9 @@
 
         <form method="post" class="flex flex-col-reverse sm:flex-row justify-end gap-3">
             {% csrf_token %}
-            <button type="button" id="cursos-back" data-url="{% url 'cursos' %}" onclick="window.exitConfirm(this)" class="flex items-center justify-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-4 py-3">
+            <a href="{% url 'cursos' %}" class="flex items-center justify-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-4 py-3">
                 Volver atrás
-            </button>
+            </a>
             <button type="submit" class="flex items-center justify-center gap-2 text-white text-sm font-semibold bg-red-600 hover:bg-red-700 active:bg-red-800 transition duration-300 rounded-lg px-5 py-3 shadow-sm shadow-red-600/20">
                 Eliminar curso
             </button>
@@ -77,30 +73,4 @@
 </div>
 
 </div>
-<script>
-    function exitConfirm(button) {
-        const isDarkMode = document.documentElement.classList.contains('dark');
-
-        Swal.fire({
-            "title": "¿Está seguro que desea salir?",
-            "text": "No se guardarán los cambios.",
-            "icon": "warning",
-            "background": isDarkMode ? "#141826" : "#ffffff",
-            "color": isDarkMode ? "#f8fafc" : "#0f172a",
-            "showCancelButton": true,
-            "confirmButtonColor": "#0d6efd",
-            "cancelButtonColor": '#d33',
-            "confirmButtonText": 'Si, salir',
-            "cancelButtonText": 'Cancelar',
-        }).then((r) => {
-            if (!r.isConfirmed) return;
-
-            if (button.id != '') {
-                window.location.assign(button.dataset.url);
-            } else {
-                window.location.assign('/home');
-            }
-        });
-    };
-</script>
 {% endblock %}

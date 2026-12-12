@@ -1,0 +1,324 @@
+{% extends "classplanner/base.html" %}
+{% block title %}
+<title>Planificación | ClassPlanner</title>
+{% endblock %}
+{% block content %}
+<div class="p-4 min-h-[10vh] mt-4 rounded-lg">
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Sistema</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Planificación</a></p>
+    <h2 class="mb-2 text-4xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Planificación</h2>
+    <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Defina el tiempo de planificación y los bloques para los horarios.</p>
+</div>
+
+{% with nav="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:text-[#a8b2d2] dark:hover:bg-[#1d2236] dark:hover:text-white" hora="h-10 w-full rounded-lg border-2 border-slate-300 bg-white px-3 text-sm text-slate-700 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-white dark:[color-scheme:dark]" %}
+<div class="p-4 border-slate-300 dark:border-slate-700 min-h-[70vh] border-default border mt-10 rounded-lg">
+    <div class="grid gap-4 xl:grid-cols-2 grid-cols-1 min-h-[65vh]">
+        <section class="flex w-full md:max-h-[65vh] flex-col rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-[#141826]">
+            <div class="flex items-center gap-3 border-b border-slate-300 p-5 dark:border-slate-700">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600/20 text-xl text-violet-700 dark:text-violet-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-calendar-clock">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M10.5 21h-4.5a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v3" />
+                        <path d="M16 3v4" />
+                        <path d="M8 3v4" />
+                        <path d="M4 11h10" />
+                        <path d="M14 18a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                        <path d="M18 16.5v1.5l.5 .5" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-[#234FA8] dark:text-blue-400">Periodo de planificación</h3>
+                    <p id="periodo-estado" class="text-xs text-slate-500 dark:text-slate-400">Tiempo activo para la planificación escolar.</p>
+                </div>
+            </div>
+            <div class="flex flex-col space-y-4 p-5 w-full">
+                <div class="flex w-full">
+                    <div data-campo="inicio" class="rounded-lg w-full border p-3 text-left transition border-slate-300 dark:border-slate-700">
+                        <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-[#a8b2d2]">Perdiodo de planificación activo:</span>
+                        <span id="texto-inicio" class="mt-1 block text-base font-bold text-slate-800 dark:text-white">{% for p in perido_activo %} Para el {{ p.anio }} {% endfor %}</span>
+                    </div>
+                </div>
+                <div class="flex md:flex-row flex-col gap-2 w-full">
+                    <a href="{% url 'activarplanificacion' %}" class="flex w-full items-center gap-2 bg-sky-600 hover:bg-sky-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="w-full text-white font-semibold text-sm">Activar planificación</p>
+                    </a>
+                    <a href="{% url 'periodocreate' %}" class="flex w-full items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-6 py-3">
+                        <p class="w-full text-white font-semibold text-sm">+ Nueva planificación</p>
+                    </a>
+                </div>
+
+                {% if p_planificacion %}
+                <div class="relative max-h-[35vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-800 rounded-lg">
+                    <table id="data-table" class="w-full text-sm text-left rtl:text-right text-body">
+                        <thead name="search" class="sticky top-0 z-10 text-sm text-left text-slate-700 dark:text-white bg-slate-200 dark:bg-[#10141f] text-body bg-neutral-secondary-soft border-b rounded-base border-default dark:border-slate-800">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Año
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Estado
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Fecha de inicio
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Fecha de cierre
+                                </th>
+                                <th scope="col" class="px-6 py-3 font-bold whitespace-nowrap md:whitespace-normal">
+                                    Acción
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="dark:text-[#a8b2d2] text-slate-500">
+                            {% for p in p_planificacion %}
+                            <tr class="border-b border-default bg-white dark:bg-[#171c2b] dark:border-b-slate-800 hover:bg-slate-50 dark:hover:bg-[#1d2236]">
+                                <td name="search" class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                                    {{ p.anio }} 
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal">
+                                    {% if p.activo %}
+                                    <p class="text-emerald-600 dark:text-emerald-400 text-xs font-semibold bg-emerald-600/20 px-3 py-1 text-center w-auto rounded-full">
+                                        Activo
+                                    </p>
+                                    {% else %}
+                                    <p class="text-gray-600 dark:text-gray-400 text-xs font-semibold bg-gray-600/20 px-3 py-1 text-center w-auto rounded-full">
+                                        Inactivo
+                                    </p>
+                                    {% endif %}
+                                </td>
+                                <td class="px-6 py-4 text-xs whitespace-nowrap md:whitespace-normal">
+                                    {{ p.fecha_inicio|date:'d-m-Y' }} 
+                                </td>
+                                <td class="px-6 py-4 text-xs whitespace-nowrap md:whitespace-normal">
+                                    {{ p.fecha_termino|date:'d-m-Y' }}
+                                </td>
+                            
+                                <td class="px-6 py-4 whitespace-nowrap md:whitespace-normal flex gap-2 ">                          
+                                    <a href="{% url 'periodoupdate' p.id %}" class="bg-sky-600 hover:bg-sky-700 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-edit">
+                                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                            <path d="M8 7a1 1 0 0 1 -1 1h-1a1 1 0 0 0 -1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1 -1v-1a1 1 0 0 1 2 0v1a3 3 0 0 1 -3 3h-9a3 3 0 0 1 -3 -3v-9a3 3 0 0 1 3 -3h1a1 1 0 0 1 1 1" />
+                                            <path d="M14.596 5.011l4.392 4.392l-6.28 6.303a1 1 0 0 1 -.708 .294h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 .294 -.708zm6.496 -2.103a3.097 3.097 0 0 1 .165 4.203l-.164 .18l-.693 .694l-4.387 -4.387l.695 -.69a3.1 3.1 0 0 1 4.384 0" />
+                                        </svg>
+                                    </a>
+                                    <a href="#" class="bg-red-500 hover:bg-red-600 text-white w-9 h-9 flex items-center justify-center text-center hover:transition transition hover:duration-300 duration-300 rounded-lg">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-trash">
+                                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                                            <path d="M20 6a1 1 0 0 1 .117 1.993l-.117 .007h-.081l-.919 11a3 3 0 0 1 -2.824 2.995l-.176 .005h-8c-1.598 0 -2.904 -1.249 -2.992 -2.75l-.005 -.167l-.923 -11.083h-.08a1 1 0 0 1 -.117 -1.993l.117 -.007zm-10 4a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1" />
+                                            <path d="M14 2a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z" />
+                                        </svg>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="relative p-8 items-center justify-center flex flex-col min-h-[35vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-700 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-calendar-question dark:text-[#a8b2d2] text-slate-500">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                        <path d="M15 21h-9a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v4" />
+                        <path d="M16 3v4" />
+                        <path d="M8 3v4" />
+                        <path d="M4 11h16" />
+                        <path d="M19 22v.01" />
+                        <path d="M19 19a2.003 2.003 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483" />
+                    </svg>
+                    <p class="mt-3 md:text-xl font-semibold text-slate-600 dark:text-white uppercase text-center">No hay planificaciones por mostrar</p>
+                    <p class="mt-1 text-sm dark:text-[#a8b2d2] text-slate-500 text-center">No se encontraron tiempos registrados.</p>
+                </div>
+                {% endif %}
+                
+                <p id="periodo-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"></p>
+            </div>
+        </section>
+        
+        <section class="flex w-full md:max-h-[65vh] flex-col rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-[#141826]">
+            <div class="flex items-center gap-3 border-b border-slate-300 p-5 dark:border-slate-700">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-600/20 text-xl text-sky-700 dark:text-sky-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-history-toggle">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M10 20.777a8.942 8.942 0 0 1 -2.48 -.969" /><path d="M14 3.223a9.003 9.003 0 0 1 0 17.554" />
+                        <path d="M4.579 17.093a8.961 8.961 0 0 1 -1.227 -2.592" /><path d="M3.124 10.5c.16 -.95 .468 -1.85 .9 -2.675l.169 -.305" />
+                        <path d="M6.907 4.579a8.954 8.954 0 0 1 3.093 -1.356" />
+                        <path d="M12 8v4l3 3" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-[#234FA8] dark:text-blue-400">Bloques horarios</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Tramos de lunes a viernes. Uno de menos de 30 minutos se considera recreo.</p>
+                </div>
+            </div>
+            <div class="flex-1 space-y-4 p-5">
+                <ul id="bloques-lista" class="max-h-[42vh] divide-y divide-slate-200 overflow-auto rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700"></ul>
+                <p id="bloques-vacio" class="hidden rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-[#a8b2d2]">Aún no hay bloques registrados.</p>
+                <div class="flex items-end gap-2 rounded-xl bg-slate-50 p-3 dark:bg-[#10141f]">
+                    <div class="flex-1">
+                        <label for="nuevo-inicio" class="mb-1 block text-xs font-semibold text-slate-500 dark:text-[#a8b2d2]">Inicio</label>
+                        <input type="time" id="nuevo-inicio" class="{{ hora }}">
+                    </div>
+                    <div class="flex-1">
+                        <label for="nuevo-termino" class="mb-1 block text-xs font-semibold text-slate-500 dark:text-[#a8b2d2]">Término</label>
+                        <input type="time" id="nuevo-termino" class="{{ hora }}">
+                    </div>
+                    <button type="button" id="agregar-bloque" class="flex h-10 shrink-0 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-800">
+                        <i class="bi bi-plus-lg"></i> Agregar
+                    </button>
+                </div>
+                <p id="bloques-error" class="hidden rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"></p>
+            </div>
+            {% comment %} <div class="flex-1 space-y-4 p-5">
+                <div class="relative p-8 items-center justify-center flex flex-col min-h-[35vh] overflow-y-auto overflow-x-auto bg-neutral-primary-soft shadow-xs rounded-base border border-default border-slate-300 dark:border-slate-700 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-clock-question dark:text-[#a8b2d2] text-slate-500">
+                        <path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M20.975 11.33a9 9 0 1 0 -5.717 9.06" />
+                        <path d="M12 7v5l2 2" />
+                        <path d="M19 22v.01" />
+                        <path d="M19 19a2.003 2.003 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483" />
+                    </svg>
+                    <p class="mt-3 md:text-xl font-semibold text-slate-600 dark:text-white uppercase text-center">No hay bloques por mostrar</p>
+                    <p class="mt-1 text-sm dark:text-[#a8b2d2] text-slate-500 text-center">No se encontraron bloques registrados.</p>
+                </div>
+            </div> {% endcomment %}
+        </section>
+    </div>
+</div>
+{% endwith %}
+<script>
+    (function () {
+        const URL_BLOQUES = "{% url 'bloqueshorarios' %}";
+        const CSRF = "{{ csrf_token }}";
+        const CAMPO_HORA = 'h-9 w-28 rounded-lg border-2 border-slate-300 bg-white px-2 text-sm text-slate-700 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-[#141826] dark:text-white dark:[color-scheme:dark]';
+        const listaBloques = document.getElementById('bloques-lista');
+        const bloquesVacio = document.getElementById('bloques-vacio');
+        const errorBloques = document.getElementById('bloques-error');
+        const nuevoInicio = document.getElementById('nuevo-inicio');
+        const nuevoTermino = document.getElementById('nuevo-termino');
+
+        const oscuro = () => document.documentElement.classList.contains('dark');
+        const avisar = texto => {
+            Swal.fire({
+                "title": "¡Listo!",
+                "text": texto,
+                "icon": "success",
+                "background": oscuro() ? "#141826" : "#ffffff",
+                "color": oscuro() ? "#f8fafc" : "#0f172a",
+                "showConfirmButton": true,
+                "confirmButtonColor": "#0d6efd",
+                "confirmButtonText": 'Ok',
+            })
+        };
+
+        const mostrarErrorBloques = texto => {
+            errorBloques.textContent = texto || '';
+            errorBloques.classList.toggle('hidden', !texto);
+        };
+        const minutos = hora => {
+            const [h, m] = hora.split(':').map(Number);
+            return h * 60 + m;
+        };
+        const crearCampo = valor => {
+            const campo = document.createElement('input');
+            campo.type = 'time';
+            campo.value = valor;
+            campo.className = CAMPO_HORA;
+            return campo;
+        };
+        const crearBoton = (icono, titulo, clases, accion) => {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.title = titulo;
+            boton.setAttribute('aria-label', titulo);
+            boton.className = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white transition ' + clases;
+            boton.innerHTML = '<i class="bi ' + icono + '"></i>';
+            boton.addEventListener('click', accion);
+            return boton;
+        };
+        const filaBloque = bloque => {
+            const item = document.createElement('li');
+            item.className = 'flex flex-wrap items-center gap-2 px-3 py-2';
+            const horaInicio = crearCampo(bloque.inicio);
+            const horaTermino = crearCampo(bloque.termino);
+            const separador = document.createElement('span');
+            separador.className = 'text-slate-400';
+            separador.textContent = '–';
+            const etiqueta = document.createElement('span');
+            etiqueta.className = 'flex-1 text-xs font-semibold text-amber-600 dark:text-amber-400';
+            etiqueta.textContent = minutos(bloque.termino) - minutos(bloque.inicio) < 30 ? 'Recreo' : '';
+            item.append(
+                horaInicio,
+                separador,
+                horaTermino,
+                etiqueta,
+                crearBoton('bi-check-lg', 'Guardar cambios', 'bg-emerald-600 hover:bg-emerald-700', () => enviarBloque({
+                    hora_inicio: horaInicio.value,
+                    hora_termino: horaTermino.value,
+                    anterior_inicio: bloque.inicio,
+                    anterior_termino: bloque.termino
+                })),
+                crearBoton('bi-trash-fill', 'Eliminar bloque', 'bg-rose-600 hover:bg-rose-700', () => eliminarBloque(bloque))
+            );
+            return item;
+        };
+        const pintarBloques = lista => {
+            listaBloques.replaceChildren(...lista.map(filaBloque));
+            listaBloques.classList.toggle('hidden', lista.length === 0);
+            bloquesVacio.classList.toggle('hidden', lista.length > 0);
+        };
+        const cargarBloques = () => {
+            fetch(URL_BLOQUES, { credentials: 'same-origin', cache: 'no-store' })
+                .then(respuesta => respuesta.ok ? respuesta.json() : Promise.reject(new Error('HTTP ' + respuesta.status)))
+                .then(cuerpo => {
+                    mostrarErrorBloques('');
+                    pintarBloques(cuerpo.bloques);
+                })
+                .catch(() => mostrarErrorBloques('No se pudieron cargar los bloques.'));
+        };
+        const enviarBloque = (datos, mensaje = 'Bloque guardado.') => {
+            fetch(URL_BLOQUES, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-CSRFToken': CSRF },
+                body: new URLSearchParams(datos)
+            })
+                .then(respuesta => respuesta.json().then(cuerpo => ({ ok: respuesta.ok, cuerpo })))
+                .then(({ ok, cuerpo }) => {
+                    if (!ok) {
+                        mostrarErrorBloques(Object.values(cuerpo.errores || {}).join(' '));
+                        return;
+                    }
+                    nuevoInicio.value = '';
+                    nuevoTermino.value = '';
+                    mostrarErrorBloques('');
+                    pintarBloques(cuerpo.bloques);
+                    avisar(mensaje);
+                })
+                .catch(() => mostrarErrorBloques('No se pudo completar la acción.'));
+        };
+        const eliminarBloque = bloque => {
+            Swal.fire({
+                title: '¿Eliminar este bloque?',
+                text: bloque.inicio + ' - ' + bloque.termino + ', de lunes a viernes.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: oscuro() ? '#262d48' : '#314158',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                background: oscuro() ? '#141826' : '#ffffff',
+                color: oscuro() ? '#f8fafc' : '#0f172a'
+            }).then(resultado => {
+                if (!resultado.isConfirmed) return;
+                enviarBloque({
+                    accion: 'eliminar',
+                    anterior_inicio: bloque.inicio,
+                    anterior_termino: bloque.termino
+                }, 'Bloque eliminado.');
+            });
+        };
+
+        document.getElementById('agregar-bloque').addEventListener('click', () => enviarBloque({
+            hora_inicio: nuevoInicio.value,
+            hora_termino: nuevoTermino.value
+        }));
+        cargarBloques();
+    })();
+</script>
+{% endblock %}

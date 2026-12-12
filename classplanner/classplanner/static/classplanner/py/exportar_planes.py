@@ -104,14 +104,14 @@ def _exportar_planes_pdf(planes):
         grupo = cursos_por_grupo.setdefault(sheet_title, {'courses': {}})
         grupo['courses'].setdefault(curso_id, str(plan.curso_id))
 
-        key = (str(plan.asignatura_id.nombre).lower(), curso_id)
+        key = (str(plan.asignatura_id.nombres_asignatura_id).lower(), curso_id)
         horas_por_asignatura_y_curso[key] = (
             horas_por_asignatura_y_curso.get(key, 0) + plan.hrs_asignatura
         )
 
         if (
             nivel in ('3°M', '4°M')
-            and plan.asignatura_id.plan_diferencial
+            and plan.asignatura_id.areas_planes_diferenciales_id_id
         ):
             horas_plan_diferencial_por_curso[curso_id] = (
                 horas_plan_diferencial_por_curso.get(curso_id, 0)
@@ -224,7 +224,7 @@ def _exportar_planes_pdf(planes):
             total_semanal = 0
             for asign_nombre, horas_semanales_mineduc in template.items():
                 hrs_anuales = (
-                    horas_semanales_mineduc * 38
+                    horas_semanales_mineduc * 40 # semanas lectivas min. (sin JEC)
                     if isinstance(horas_semanales_mineduc, (int, float))
                     else horas_semanales_mineduc
                 )
@@ -329,14 +329,14 @@ def exportar_planes(planes=QuerySet, export_to=str):
             )
             grupo['courses'].setdefault(curso_id, str(plan.curso_id))
 
-            key = (str(plan.asignatura_id.nombre).lower(), curso_id)
+            key = (str(plan.asignatura_id.nombres_asignatura_id).lower(), curso_id)
             horas_por_asignatura_y_curso[key] = (
                 horas_por_asignatura_y_curso.get(key, 0) + plan.hrs_asignatura
             )
 
             if (
                 nivel in ('3°M', '4°M')
-                and plan.asignatura_id.plan_diferencial
+                and plan.asignatura_id.areas_planes_diferenciales_id_id
             ):
                 horas_plan_diferencial_por_curso[curso_id] = (
                     horas_plan_diferencial_por_curso.get(curso_id, 0)
@@ -416,7 +416,6 @@ def exportar_planes(planes=QuerySet, export_to=str):
                     for asign_nombre in template
                 )
                 total += horas_plan_diferencial_por_curso.get(cur_id, 0)
-                print("total als: ",total)
                 worksheet.cell(total_row, column=column, value=total)
                 worksheet.cell(total_row, column=column).number_format = '#0'
 

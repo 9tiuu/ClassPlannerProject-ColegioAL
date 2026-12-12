@@ -24,7 +24,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
 ALLOWED_HOSTS = [
     'localhost', 
@@ -115,13 +115,18 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'NAME': 'classplanner.validators.MinimumLengthValidator',
+        "OPTIONS": {"min_length": 8},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
     },
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+    {
+        "NAME": "classplanner.validators.ConsecutiveSequenceValidator",
+        "OPTIONS": {"max_sequence": 4, "max_repeat": 4},
     },
 ]
 
@@ -159,5 +164,11 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 DJANGO_EASY_AUDIT_WATCH_MODEL_EVENTS = True
 DJANGO_EASY_AUDIT_WATCH_AUTH_EVENTS = True
 DJANGO_EASY_AUDIT_WATCH_REQUEST_EVENTS = False
-DJANGO_EASY_AUDIT_REGISTERED_CLASSES = ['classplanner.Estudiante', 'classplanner.Horario', 'classplanner.Usuario']
+DJANGO_EASY_AUDIT_REGISTERED_CLASSES = [
+    'classplanner.Estudiante', 
+    'classplanner.Horario',
+    'classplanner.Usuario',
+    'classplanner.BloqueDeClase',
+    'classplanner.Curso'
+]
 PHONENUMBER_DEFAULT_REGION = 'CL'

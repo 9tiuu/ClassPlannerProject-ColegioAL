@@ -4,7 +4,7 @@
 {% endblock %}
 {% block content %}
 <div class="p-4 min-h-[10vh] mt-4 rounded-lg">
-    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Gestión</a> / <a class="hover:underline" href="{% url 'asignaturas' %}">Asignaturas</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Actualizar</a></p>
+    <p class="mb-2 text-slate-500 text-sm dark:text-slate-400"><a class="hover:underline" href="{% url 'home' %}">Colegio</a> / <a class="hover:underline" href="{% url 'asignaturas' %}">Asignaturas</a> / <a class="hover:underline font-semibold text-slate-700 dark:text-slate-200" href="#">Actualizar</a></p>
     <h2 class="mb-2 text-4xl font-semibold text-[#234FA8] dark:text-blue-400 sm:text-3xl">Actualizar Asignatura</h2>
     <p class="text-sm text-slate-500 dark:text-slate-400 sm:text-base">Modifique los datos de la asignatura seleccionada</p>
 </div>
@@ -16,7 +16,7 @@
 
             <div class="flex flex-col w-full mb-5">
                 <label for="id_ident" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Identificador <b class="text-red-600">*</b></label>
-                <input type="text" name="ident" id="id_ident" value="{{ form.ident.value|default:'' }}" class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" minlength="2" maxlength="5" placeholder="Ej: LENL" required>
+                <input type="text" name="ident" id="id_ident" value="{{ form.ident.value|default:'' }}" class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border-2 p-3 border-slate-300 dark:border-slate-700 dark:placeholder:text-[#a8b2d2] dark:text-white" minlength="2" maxlength="10" placeholder="Ej: PC_LENYCOM" required>
 
                 {% if form.ident.errors %}
                 <div class="errors mb-2">
@@ -29,11 +29,11 @@
 
             <div class="flex flex-col w-full gap-5 mb-5">
                 <div class="flex flex-col w-full">
-                    <label for="id_nombre" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Nombre <b class="text-red-600">*</b></label>
-                    {{ form.nombre }}
-                    {% if form.nombre.errors %}
+                    <label for="id_nombres_asignatura_id" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Nombre <b class="text-red-600">*</b></label>
+                    {{ form.nombres_asignatura_id }}
+                    {% if form.nombres_asignatura_id.errors %}
                     <div class="errors mb-2">
-                        {% for error in form.nombre.errors %}
+                        {% for error in form.nombres_asignatura_id.errors %}
                         <p class="bg-red-100 dark:bg-red-900 p-4 my-4 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
                         {% endfor %}
                     </div>
@@ -54,13 +54,24 @@
                 </div>
             </div>
 
-            <div class="flex flex-col w-full gap-5 mb-5">
+            <div class="flex w-full gap-5 mb-5">
                 <div class="flex flex-col w-full">
-                    <label for="id_plan_diferencial" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Plan diferencial</label>
-                    {{ form.plan_diferencial }}
-                    {% if form.plan_diferencial.errors %}
+                    <label for="id_areas_planes_diferenciales_id" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Plan diferencial</label>
+                    {{ form.areas_planes_diferenciales_id }}
+                    {% if form.areas_planes_diferenciales_id.errors %}
                     <div class="errors mb-2">
-                        {% for error in form.plan_diferencial.errors %}
+                        {% for error in form.areas_planes_diferenciales_id.errors %}
+                        <p class="bg-red-100 dark:bg-red-900 p-4 my-4 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="flex flex-col w-full">
+                    <label for="id_horas_mineduc" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Horas MINEDUC <b class="text-red-600">*</b></label>
+                    {{ form.horas_mineduc }}
+                    {% if form.horas_mineduc.errors %}
+                    <div class="errors mb-2">
+                        {% for error in form.horas_mineduc.errors %}
                         <p class="bg-red-100 dark:bg-red-900 p-4 my-4 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</p>
                         {% endfor %}
                     </div>
@@ -76,6 +87,32 @@
             </div>
             {% endif %}
 
+            <div class="flex flex-col w-full gap-1 mb-5">
+                <label for="id_color" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">
+                    Color de asignatura
+                </label>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" data-color="#64748b" class="color-option w-9 h-9 rounded-md bg-[#64748b] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#ef4444" class="color-option w-9 h-9 rounded-md bg-[#ef4444] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#f97316" class="color-option w-9 h-9 rounded-md bg-[#f97316] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#f59e0b" class="color-option w-9 h-9 rounded-md bg-[#f59e0b] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#eab308" class="color-option w-9 h-9 rounded-md bg-[#eab308] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#22c55e" class="color-option w-9 h-9 rounded-md bg-[#22c55e] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#10b981" class="color-option w-9 h-9 rounded-md bg-[#10b981] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#14b8a6" class="color-option w-9 h-9 rounded-md bg-[#14b8a6] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#06b6d4" class="color-option w-9 h-9 rounded-md bg-[#06b6d4] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#3b82f6" class="color-option w-9 h-9 rounded-md bg-[#3b82f6] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#6366f1" class="color-option w-9 h-9 rounded-md bg-[#6366f1] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#8b5cf6" class="color-option w-9 h-9 rounded-md bg-[#8b5cf6] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#a855f7" class="color-option w-9 h-9 rounded-md bg-[#a855f7] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#d946ef" class="color-option w-9 h-9 rounded-md bg-[#d946ef] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#ec4899" class="color-option w-9 h-9 rounded-md bg-[#ec4899] border-2 border-transparent hover:scale-110 transition"></button>
+                    <button type="button" data-color="#f43f5e" class="color-option w-9 h-9 rounded-md bg-[#f43f5e] border-2 border-transparent hover:scale-110 transition"></button>
+                </div>
+                <input type="hidden" name="color" id="id_color" value="#64748b">
+            </div>
+
             <div class="flex justify-end flex-row gap-2 my-8 w-full">
                 <button type="button" id="asignaturas-back" data-url="{% url 'asignaturas' %}" onclick="window.exitConfirm(this)" class="flex items-center text-sm gap-2 border-2 font-semibold border-slate-300 dark:border-slate-700 dark:bg-[#141826] dark:hover:bg-[#1d2236] dark:text-[#a8b2d2] dark:hover:text-white text-slate-500 hover:bg-gray-100 hover:text-slate-700 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-4 py-3">
                     Volver atrás
@@ -89,11 +126,11 @@
 </div>
 <script>
     $(function () {
-        $('#id_nombre').select2({
+        $('#id_nombres_asignatura_id').select2({
             width: '100%',
             dropdownCssClass: 'asignatura-select2-dropdown'
         });
-        $('#id_plan_diferencial').select2({
+        $('#id_areas_planes_diferenciales_id').select2({
             width: '100%',
             dropdownCssClass: 'asignatura-select2-dropdown'
         });
@@ -123,5 +160,30 @@
             }
         });
     };
+
+    const colorOptions = document.querySelectorAll('.color-option');
+    const colorInput = document.getElementById('id_color');
+
+    colorOptions.forEach(option => {
+        option.addEventListener('click', () => {
+
+            colorOptions.forEach(btn => {
+                btn.classList.remove('border-white', 'ring-2', 'ring-blue-500', 'dark:border-[#141826]');
+                btn.innerHTML = '';
+            });
+
+            option.classList.add('border-white', 'ring-2', 'ring-blue-500', 'dark:border-[#141826]');
+            option.innerHTML = `
+                <svg class="w-4 h-4 mx-auto text-white drop-shadow"
+                    fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor" stroke-width="3">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M5 13l4 4L19 7"/>
+                </svg>
+            `;
+
+            colorInput.value = option.dataset.color;
+        });
+    });
 </script>
 {% endblock %}

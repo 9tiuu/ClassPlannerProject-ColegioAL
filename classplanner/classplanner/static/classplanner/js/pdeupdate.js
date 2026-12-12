@@ -78,7 +78,7 @@ const inputTrigger = () => {
         };
 
         const cursoDiv = document.createElement("div");
-        configureSummary(cursoDiv, "curso-div", "Horas Plan:", horasSpanCurso); // POR QUE ES NAN
+        configureSummary(cursoDiv, "curso-div", "Horas Plan:", horasSpanCurso);
 
         const formDiv = document.createElement("div");
         configureSummary(formDiv, "hrs-totales-div", "Total:", horasSpanForm);
@@ -181,7 +181,6 @@ const checkHoras = () => {
     const valoresGuardados = new Map()
     divAsignaturas.querySelectorAll("input[name='asignatura_id']").forEach(
         asignaturaInput => {
-            console.log("asignaturaInput:", asignaturaInput)
             const horasInput = asignaturaInput.parentElement.querySelector(
                 "input[name='hrs_asignatura']"
             )
