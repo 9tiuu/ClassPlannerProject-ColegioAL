@@ -114,20 +114,20 @@ class BloqueForm(forms.Form):
 class UniqueDirectorRoleFormMixin:
     def clean_rol(self):
         rol = self.cleaned_data.get('rol')
-        if rol is None or rol.name.strip().casefold() != 'director':
+        if rol is None or rol.name.strip().casefold() not in ['director', 'root']:
             return rol
 
-        usuarios_directores = Usuario.objects.filter(
-            rol__name__iexact='director',
+        usuarios = Usuario.objects.filter(
+            rol__name__iexact=rol.name.strip(),
             is_active=True
         )
         if self.instance.pk:
-            usuarios_directores = usuarios_directores.exclude(
+            usuarios = usuarios.exclude(
                 pk=self.instance.pk
             )
-        if usuarios_directores.exists():
+        if usuarios.exists():
             raise forms.ValidationError(
-                'Ya existe un usuario activo con el rol Director.'
+                f'Ya existe un usuario activo con el rol {rol.name}.'
             )
         return rol
 
@@ -157,11 +157,12 @@ class UserUpdateForm(UniqueDirectorRoleFormMixin, UserChangeForm):
         asignaturas = cleaned.get('asignatura_id')
         rol = cleaned.get('rol')
 
-        if rol.name == 'Docente' and not asignaturas:
-            self.add_error('asignatura_id', 'El docente debe estar asociado al menos en una asignatura.')
+        if rol:
+            if rol.name == 'Docente' and not asignaturas:
+                self.add_error('asignatura_id', 'El docente debe estar asociado al menos en una asignatura.')
 
-        if rol.name != 'Docente' and asignaturas:
-            self.add_error('asignatura_id', 'Solo los usuarios con rol de Docente pueden estar asignados con asignaturas.')
+            if rol.name != 'Docente' and asignaturas:
+                self.add_error('asignatura_id', 'Solo los usuarios con rol de Docente pueden estar asignados con asignaturas.')
     
         if not (nueva or confirmacion):
             return cleaned # se deja en blanco si no se desea cambiar
