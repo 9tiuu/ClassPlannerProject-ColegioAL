@@ -123,6 +123,9 @@ class Usuario(AbstractUser):
     avatar = models.ImageField(upload_to='avatars', blank=True, null=True)
     passwd_changed = models.BooleanField(default=False, blank=True)
     asignatura_id = models.ManyToManyField(Asignatura, blank=True)
+    totp_secret = models.CharField(max_length=255, blank=True, null=True)
+    totp_enabled = models.BooleanField(default=False)
+    totp_last_counter = models.PositiveBigIntegerField(null=True, blank=True)
     # abstractuser tiene campo is_active
 
     def delete(self, *args, **kwargs):
@@ -271,3 +274,28 @@ class BloqueNoLectivo(models.Model):
 
     def __str__(self) -> str:
         return f'{self.tipo_hora}: ({self.bloque_id} / {self.carga_horaria_id})'
+
+class SolicitudRecuperacion(models.Model):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='solicitudes_recuperacion')
+    token_hash = models.CharField(max_length=64, unique=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    expira_en = models.DateTimeField()
+    intentos_fallidos = models.PositiveSmallIntegerField(default=0)
+    verificada_en = models.DateTimeField(null=True, blank=True)
+    usada_en = models.DateTimeField(null=True, blank=True)
+    ip_origen = models.GenericIPAddressField(null=True, blank=True)
+
+    def esta_vigente(self) -> bool:
+        return self.usada_en is None and self.expira_en > timezone.now()
+
+    def __str__(self) -> str:
+        return f'Solicitud de {self.usuario} ({self.creado_en:%d-%m-%Y %H:%M})'
+
+class IntentoRecuperacion(models.Model):
+    clave_hash = models.CharField(max_length=64)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['clave_hash', 'creado_en']),
+        ]

@@ -22,7 +22,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
-
+TOTP_ENCRYPTION_KEYS = [
+    clave.strip()
+    for clave in os.environ['TOTP_ENCRYPTION_KEYS'].split(',')
+    if clave.strip()
+]
+RECAPTCHA_SITE_KEY = os.environ['RECAPTCHA_SITE_KEY']
+RECAPTCHA_SECRET_KEY = os.environ['RECAPTCHA_SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
@@ -172,3 +178,12 @@ DJANGO_EASY_AUDIT_REGISTERED_CLASSES = [
     'classplanner.Curso'
 ]
 PHONENUMBER_DEFAULT_REGION = 'CL'
+
+if os.environ.get('ENTORNO') == 'produccion':
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SESSION_COOKIE_SAMESITE = 'Lax'

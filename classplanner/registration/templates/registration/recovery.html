@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <title>ClassPlanner | Change Password</title>
+    {% load static %}
+    <link rel="website icon" href="{% static 'classplanner/img/ClassPlannerIcon-transparent.png' %}" type="img/x-icon">
+
+    <!-- Scripts utilizados -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.8.0/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.rawgit.com/davidshimjs/qrcodejs/gh-pages/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/0.4.1/html2canvas.min.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'selector'
+        }
+    </script>
+    
+    {% load static %} 
+    <link rel="stylesheet" href="{% static 'classplanner/css/styles.css' %}"> 
+</head>
+<body class="bg-slate-100 dark:bg-[#0c0e16] relative flex items-center justify-center">
+    <div class="absolute bottom-0 left-0 ml-4 mb-4">
+        <button id="darkModeButton" class="w-12 h-12 rounded-full bg-white dark:bg-[#141826] dark:text-white border-2 border-gray-300 dark:border-slate-800 flex items-center justify-center">
+            {% comment %} cambio de tema dark/light {% endcomment %}
+        </button>
+    </div>
+    <div class="flex items-center justify-center w-full px-4 py-10 md:h-screen">
+        <div class="flex flex-col items-center justify-center bg-white dark:bg-[#141826] mb-10 mt-4 py-10 px-8 rounded-xl top-0 shadow-lg z-50 md:w-4/12 w-full border-2 border-slate-300 dark:border-slate-800">
+            {% for message in messages %}
+                <p class="mb-4 text-sm font-semibold {% if message.tags == 'error' %}text-red-600 dark:text-red-500{% else %}text-green-600 dark:text-green-500{% endif %}">{{ message }}</p>
+            {% endfor %}
+
+                {% if paso == 'correo' %}
+                <p class="md:text-3xl uppercase text-2xl font-bold dark:text-white mb-2">Recuperar contraseña</p>
+                <p class="mb-2 text-sm text-slate-500 dark:text-[#a8b2d2]">Ingresa el correo de la cuenta. Continuarás con la verificación de Google Authenticator.</p>
+                <p class="mb-6 text-sm text-slate-500 dark:text-[#a8b2d2]">Esta opción está disponible solo para la cuenta de administrador principal. Los demás usuarios deben solicitar el cambio de contraseña al administrador del sistema.</p>
+                <form method="post" class="w-full">
+                    {% csrf_token %}
+                    <p class="mb-4 flex flex-col">
+                        <label for="correo" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Correo electrónico <b class="text-red-600">*</b></label>
+                        <input type="email" id="correo" name="correo" autocomplete="email" maxlength="254" required class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-800 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="ejemplo@outlook.com" value="{{ form.correo.value|default:'' }}">
+                    </p>
+                    <div class="mb-4 overflow-x-auto">
+                        <div class="g-recaptcha" data-sitekey="{{ recaptcha_site_key }}"></div>
+                    </div>
+                    {% if form.errors %}
+                    <p class="bg-red-100 dark:bg-red-900/40 p-4 mt-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{% if form.non_field_errors %}{{ form.non_field_errors.0 }}{% else %}Ingrese un correo válido.{% endif %}</p>
+                    {% endif %}
+                    <div class="mt-8">
+                        <input type="submit" class="bg-slate-700 hover:bg-slate-900 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-800 transition duration-300 w-full py-3 text-sm text-white font-semibold rounded-lg" value="Continuar">
+                    </div>
+                    <p class="mt-4 text-center text-sm"><a href="{% url 'login' %}" class="text-blue-600 hover:underline">Volver al inicio de sesión</a></p>
+                </form>
+                <script src="https://www.google.com/recaptcha/api.js?hl=es" async defer></script>
+
+                {% elif paso == 'codigo' %}
+                <p class="md:text-3xl uppercase text-2xl font-bold dark:text-white mb-2">Verificación</p>
+                <p class="mb-6 text-sm text-slate-500 dark:text-[#a8b2d2]">Ingresa el código de 6 dígitos que muestra Google Authenticator.</p>
+                <form method="post" class="w-full">
+                    {% csrf_token %}
+                    <p class="mb-4 flex flex-col">
+                        <label for="codigo" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Código <b class="text-red-600">*</b></label>
+                        <input type="text" id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus class="bg-white dark:bg-[#141826] text-sm tracking-widest focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-800 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="123456">
+                    </p>
+                    {% if form.non_field_errors %}
+                    <p class="bg-red-100 dark:bg-red-900/40 p-4 mt-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ form.non_field_errors.0 }}</p>
+                    {% endif %}
+                    <div class="mt-8">
+                        <input type="submit" class="bg-slate-700 hover:bg-slate-900 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-800 transition duration-300 w-full py-3 text-sm text-white font-semibold rounded-lg" value="Verificar">
+                    </div>
+                </form>
+
+                {% else %}
+                <p class="md:text-3xl uppercase text-2xl font-bold dark:text-white mb-2">Nueva contraseña</p>
+                <p class="mb-6 text-sm text-slate-500 dark:text-[#a8b2d2]">Verificación correcta. Define tu nueva contraseña.</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <p class="mb-4 flex flex-col">
+                        <label for="id_new_password1" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Nueva contraseña <b class="text-red-600">*</b></label>
+                        <input type="password" id="id_new_password1" name="new_password1" autocomplete="new-password" required class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-800 dark:text-white">
+                        {% for error in form.new_password1.errors %}
+                        <span class="bg-red-100 dark:bg-red-900/40 p-4 mt-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</span>
+                        {% endfor %}
+                    </p>
+                    <div class="mb-4">
+                        <span class="text-xs text-slate-500 dark:text-[#a8b2d2]">{{ form.new_password1.help_text|safe }}</span>
+                    </div>
+                    <p class="mb-4 flex flex-col">
+                        <label for="id_new_password2" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Confirmar contraseña <b class="text-red-600">*</b></label>
+                        <input type="password" id="id_new_password2" name="new_password2" autocomplete="new-password" required class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-800 dark:text-white">
+                        {% for error in form.new_password2.errors %}
+                        <span class="bg-red-100 dark:bg-red-900/40 p-4 mt-3 text-sm text-red-700 rounded-lg dark:text-red-300 transition duration-200">{{ error }}</span>
+                        {% endfor %}
+                    </p>
+                    
+                    <div class="mt-8">
+                        <input type="submit" class="bg-slate-700 hover:bg-slate-900 cursor-pointer dark:bg-blue-600 dark:hover:bg-blue-800 transition duration-300 w-full py-3 text-sm text-white font-semibold rounded-lg" value="Guardar contraseña">
+                    </div>
+                </form>
+                {% endif %}
+
+                {% if paso != 'correo' %}
+                <form method="post" class="mt-4 text-center">
+                    {% csrf_token %}
+                    <button type="submit" name="cancelar" value="1" class="text-sm text-blue-600 hover:underline">Empezar de nuevo</button>
+                </form>
+                {% endif %}
+        </div>
+    </div>
+</body>
+
+    {% load static %}
+    <script src="{% static 'classplanner/js/darkmode.js' %}"></script>
+</html>

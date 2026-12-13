@@ -15,8 +15,8 @@ class EmailOrRutValidation(ModelBackend):
                 user = USER.objects.get(rut=username)
             except USER.DoesNotExist:
                 return None
-
-        if user.check_password(password):
+#los usuarios desactivados no pueden iniciar sesión, por lo que se verifica si el usuario está activo antes de devolverlo
+        if user.check_password(password) and self.user_can_authenticate(user): # para verificar si el usuario está activo
             return user
         
         return None

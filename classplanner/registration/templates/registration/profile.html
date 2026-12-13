@@ -44,9 +44,16 @@
                                 {{ request.user.email }}
                             </p>
                         </div>
-                        <a href="{% url 'profile_update' request.user.id %}" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-8 py-2">
-                            <p class="w-full text-sm text-white font-semibold">Editar Perfil</p>
-                        </a>
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            {% if request.user.rol.name == 'root' %}
+                            <a href="{% url 'security' %}" class="flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-8 py-2 text-sm font-semibold text-slate-700 transition duration-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#141826] dark:text-slate-200 dark:hover:bg-slate-800">
+                                <i class="bi bi-shield-lock"></i> Seguridad
+                            </a>
+                            {% endif %}
+                            <a href="{% url 'profile_update' request.user.id %}" class="flex items-center gap-2 bg-blue-600 hover:bg-blue-800 text-center hover:transition transition hover:duration-300 duration-300 rounded-lg px-8 py-2">
+                                <p class="w-full text-sm text-white font-semibold">Editar Perfil</p>
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div> 

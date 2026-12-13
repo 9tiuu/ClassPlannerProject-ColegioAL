@@ -52,7 +52,7 @@
                     <label for="password" class="mb-1 text-base font-semibold text-slate-600 dark:text-white">Contraseña <b class="text-red-600">*</b></label>
                     <input type="password" name="password" class="bg-white dark:bg-[#141826] text-sm focus:outline-none focus:ring-blue-600 focus-visible:ring-[3px] transition duration-300 focus:transition focus:duration-300 rounded-lg h-12 border p-3 border-slate-300 dark:border-slate-800 dark:placeholder:text-[#a8b2d2] dark:text-white" placeholder="************" minlength="4" maxlength="45" required>
                 </p>
-                {% comment %} <p class="text-right text-blue-600 cursor-pointer hover:underline hover:transition transition">¿Olvidaste tu contraseña?</p> {% endcomment %}
+                <p class="text-right"><a href="{% url 'recovery_request' %}" class="text-sm text-blue-600 hover:underline">¿Olvidaste tu contraseña?</a></p>
                 {% if form.non_field_errors %}
                 <p class="text-red-600 dark:text-red-500 text-sm font-semibold">Correo-rut y/o contraseña incorrectos</p>
                 {% endif %}
@@ -66,6 +66,35 @@
             <img src="{% static 'classplanner/img/loginbg.jpg' %}" class="object-cover w-full h-full" alt="icon">
         </div>
     </div>
+    {% if messages %}
+    <div class="fixed bottom-0 z-40 right-0 mr-6 mb-4 translate-y-24 transition duration-200" id="login_message">
+        <div class="flex flex-col gap-2 md:w-80 w-72 z-50">
+            <div class="succsess-alert border bg-white dark:bg-[#141826] shadow-lg border-green-600/20 cursor-default flex items-center justify-between w-full rounded-lg p-3">
+                <div class="flex gap-3 items-center">
+                    <div class="text-[#2b9875] bg-green-600/20 w-8 h-8 backdrop-blur-xl rounded-lg flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" class="icon icon-tabler icons-tabler-filled icon-tabler-circle-check">
+                            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+                            <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z" />
+                        </svg>
+                    </div>
+                    {% for message in messages %}
+                    <div>
+                        <p class="dark:text-white text-black font-semibold">¡Listo!</p>
+                        <p class="text-gray-700 text-xs dark:text-slate-300 text-slate-70">{{ message }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const loginMsg = document.getElementById('login_message');
+            setTimeout(() => {loginMsg.classList.remove('translate-y-24')}, 1000);
+            setTimeout(() => {loginMsg.classList.add('translate-y-24')}, 4000);
+        });
+    </script>
+    {% endif %}
 </body>
 
     {% load static %}
